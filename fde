@@ -1,0 +1,744 @@
+#!/usr/bin/env python3
+"""FDE 고객 인터뷰 연습. 사용법은 README.md."""
+import json, os, re, shutil, subprocess, sys, textwrap, datetime, time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+try:
+    import readline  # noqa: F401  한글 입력 편집
+except ImportError:
+    pass
+
+ROOT = Path(__file__).resolve().parent
+SEAL, HYP, DOC, TALK = ROOT / ".봉인", ROOT / "가설", ROOT / "문제정의", ROOT / "대화"
+GRADE = ROOT / "채점"
+LOG = ROOT / "기록.md"
+LOG_HEAD = "| 날짜 | 이름 | 주 | 구분 | 숨은 제약 | 진짜 문제 | 가설 | 마무리 | 문제정의 | 놓친 영역 | 고칠 것 |\n|---|---|---|---|---|---|---|---|---|---|---|\n"
+RETRY = "-재도전"
+WEEK_TYPE = {
+    "1": "협조적. 친절하고 잘 답하지만 묻지 않은 건 말하지 않는다",
+    "2": "말한 것 ≠ 실제 필요. 자기가 요청한 해결책을 확신한다. 진짜 문제는 '왜요?'를 두 번 이상 파고들어야 나온다",
+    "3": "이해관계자 충돌. 두 사람(예: 팀장과 실무자)이 함께 나오고 원하는 게 서로 다르다",
+    "4": "무리한 요구. 지금 기술로 안 되거나 위험한 걸 요구한다(예: 100% 정확, 사람 완전 대체, 무리한 일정). "
+         "안 된다고 하면 처음엔 반발하고, 이유와 대안을 들으면 수긍한다",
+}
+# 쓰는 법은 파일 안에 '>' 줄로 넣는다(README와 왔다 갔다 하지 않게). 채점은 '>' 줄을 무시한다.
+# 예시는 실제 주제의 힌트가 되지 않게 학원 상황으로만.
+HYP_TEMPLATE = """# 가설
+> 인터뷰 전에 10분. '>' 줄은 안내라 지우지 않아도 되고 채점에서 무시된다.
+
+## 진짜 문제는 이거 같다 (한 줄)
+> 질문이 아니라 추측 문장으로 쓴다. 채점에서 실제 진짜 문제와 비교한다.
+> 안 좋은 예: "AI 챗봇을 써야 하는 이유를 알아야 함" (질문이라 맞았는지 비교할 수 없다)
+> 좋은 예 (학원 상황): "카톡 문의가 많은 건 챗봇이 없어서가 아니라, 학부모가 바뀐 시간표를 볼 곳이 없어서일 것"
+
+
+## 꼭 알아낼 것
+> 개수 제한 없음. 질문 문장이 아니라 알아낼 내용만 적는다. 예: 누가 최종 결정하나
+> 숨은 제약은 이 6개 영역에서 나온다: 데이터·보안 / 실제 사용자 / 기존 시스템 / 예산·일정 / 결정권자 / 성공 기준
+- 
+"""
+DOC_TEMPLATE = """# 문제 정의서
+> 인터뷰 뒤 20분. 인터뷰에서 숨은 제약을 알아냈어도 여기 적지 않으면 0.5점이다.
+> '>' 줄은 안내라 지우지 않아도 되고 채점에서 무시된다.
+> 헷갈리는 세 칸: 제약 = 고객 사정이라 못 바꾸는 조건 / 범위 = 우리가 하기로 고른 것 / 완료 기준 = 성공을 무엇으로 재는지
+
+""" + "".join(f"## {h}\n" + "".join(f"> {g}\n" for g in guides) + "\n\n" for h, guides in [
+    ("고객·실제 사용자", ["돈을 내고 결정하는 사람과 실제로 쓰는 사람. 둘이 다른 경우가 많다.",
+                    "예 (학원 상황): 결정은 원장, 실제 카톡 응대는 조교"]),
+    ("지금 어떻게 하나", ["지금 이 일을 누가 어떻게 하는지 실제 사례로.",
+                     "예 (학원 상황): 조교가 시간표 사진을 하루 10번 보냄"]),
+    ("진짜 문제", ["고객 요청이 아니라 그 아래 원인을 한두 문장으로.",
+               "예 (학원 상황): 챗봇보다 반복 문의를 줄일 공지 정리가 먼저"]),
+    ("제약", ["고객 사정이라 바꿀 수 없는 조건. '~라서 ~를 못 한다', '~가 없다' 꼴.",
+            "웹·앱, 로그인 방식 같은 해결책은 여기가 아니라 범위에 쓴다.",
+            "예 (학원 상황): 학부모 전화번호는 외부 서버로 못 나간다 / 예산은 월 3만 원 이하"]),
+    ("범위 (하는 것 · 안 하는 것)", ["이번에 만들 것과 만들지 않을 것. 기능은 전부 여기.",
+                              "안 하는 것을 하나 이상 반드시 쓴다.",
+                              "예 (학원 상황): 한다 - 시간표·수강료 답변 / 안 한다 - 상담 예약 확정, 성적 문의"]),
+    ("완료 기준", ["끝났다고 판단할 숫자나 확인 방법. 기능 목록이면 범위로 옮긴다.",
+               "예 (학원 상황): 시간표를 묻는 카톡 주 50건 → 10건"]),
+    ("LLM이 틀렸을 때", ["만들 AI가 틀린 답을 내면 무슨 일이 생기고, 어떻게 막거나 잡을지.",
+                    "예 (학원 상황): 답마다 근거 공지 링크를 보여 주고, 공지에 없는 질문은 조교에게 넘긴다"]),
+])
+
+
+class FdeError(Exception):
+    """사용자에게 그대로 보여줄 오류. 터미널은 찍고 끝내고, 웹은 화면에 띄운다."""
+
+
+def die(msg):
+    raise FdeError(msg)
+
+
+def claude(prompt, system="지시를 정확히 따른다."):
+    # 개인 설정(플러그인·훅·전역 CLAUDE.md)·MCP·도구를 빼고 돌린다. 구독 로그인 그대로.
+    cmd = ["claude", "-p", "--setting-sources", "project", "--strict-mcp-config",
+           "--no-session-persistence", "--tools", "", "--system-prompt", system]
+    # API 키가 환경에 있으면 claude가 구독 대신 API로 청구한다. 이 호출에서만 빼서 구독으로 돌린다.
+    env = {k: v for k, v in os.environ.items() if k not in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")}
+    try:
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=ROOT, timeout=600, env=env)
+    except subprocess.TimeoutExpired:
+        die("Claude가 10분 넘게 답하지 않아요. 다시 해 주세요.")
+    except FileNotFoundError:
+        die("claude 명령을 찾을 수 없어요. Claude Code가 설치돼 있는지 봐 주세요.")
+    if r.returncode:
+        die(f"claude 호출 실패: {r.stderr.strip() or r.stdout.strip()}")
+    return r.stdout.strip()
+
+
+def claude_json(prompt):
+    for _ in range(2):
+        out = claude(prompt, "JSON만 출력한다.")
+        try:
+            return json.loads(out[out.index("{"): out.rindex("}") + 1])
+        except ValueError:
+            continue
+    die("Claude가 JSON을 제대로 안 줬어요. 다시 실행해 주세요.")
+
+
+def fill(template_name, **kw):
+    text = (ROOT / "프롬프트" / template_name).read_text()
+    for k, v in kw.items():
+        text = text.replace("{{" + k + "}}", v)
+    return text
+
+
+def topics():
+    rows = {}
+    for line in (ROOT / "주제.md").read_text().splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) >= 4 and cells[1].isdigit():
+            rows[cells[0]] = {"week": cells[1], "customer": cells[2], "topic": cells[3]}
+    return rows
+
+
+def topic_of(name):
+    t = topics().get(name)
+    if not t:
+        die(f"'{name}'은 주제.md에 없어요. 이름 칸을 그대로 써 주세요.")
+    return t
+
+
+def current(name):
+    """이 주제의 가장 최근 의뢰 이름 (재도전이 있으면 재도전)."""
+    topic_of(name)
+    if (SEAL / f"{name}{RETRY}.json").exists():
+        return name + RETRY
+    if (SEAL / f"{name}.json").exists():
+        return name
+    die(f"아직 봉인이 없어요. 먼저 ./fde new {name}")
+
+
+def load_seal(round_name):
+    path = SEAL / f"{round_name}.json"
+    if not path.exists():
+        die(f"'{round_name}' 의뢰가 아직 없어요.")
+    return json.loads(path.read_text())
+
+
+LOG_KEYS = ["날짜", "이름", "주", "구분", "제약", "진짜", "가설", "마무리", "문서", "놓친", "고칠"]
+
+
+def log_rows():
+    """기록.md의 줄들. 칸 수가 맞지 않는 줄(직접 고치다 깨진 줄 등)은 건너뛴다."""
+    if not LOG.exists():
+        return []
+    rows = []
+    for line in LOG.read_text().splitlines():
+        if not line.startswith("| ") or line.startswith("| 날짜"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) == len(LOG_KEYS):
+            rows.append(dict(zip(LOG_KEYS, cells)))
+    return rows
+
+
+def last_log_row():
+    rows = log_rows()
+    return rows[-1] if rows else None
+
+
+def passed(row):
+    """새 의뢰 통과: 숨은 제약 2점 이상 + 진짜 문제 ○."""
+    try:
+        score = float(row["제약"].split("/")[0])
+    except ValueError:
+        return False
+    return score >= 2 and row["진짜"] == "○"
+
+
+def week_status():
+    """지금 주차(기록 마지막 줄의 주차), 이번 주 화분 세 칸, 주제별 집 상태."""
+    rows, ts = log_rows(), topics()
+    week = rows[-1]["주"] if rows else "1"
+    news = [r for r in rows if r["구분"] == "새 의뢰" and r["주"] == week][:3]
+    pots = [{"state": "bloom" if passed(r) else "sprout", "name": r["이름"]} for r in news]
+    done = {r["이름"] for r in rows}
+    left = [n for n, t in ts.items() if t["week"] == week and n not in done]
+    pots += [{"state": "empty", "name": left.pop(0) if left else ""} for _ in range(3 - len(pots))]
+    houses = {n: "visited" if n in done else "open" if t["week"] == week else "locked" for n, t in ts.items()}
+    return {"week": week, "pots": pots, "houses": houses}
+
+
+def dex_summary():
+    """주제별 마지막 결과, 자주 놓치는 영역, 고칠 것 모음, 기록 전체."""
+    rows = log_rows()
+    out = []
+    for name, t in topics().items():
+        mine = [r for r in rows if r["이름"] == name]
+        rounds = [name] if any(r["구분"] == "새 의뢰" for r in mine) else []
+        rounds += [name + RETRY] if any(r["구분"] == "재도전" for r in mine) else []
+        out.append({"name": name, "week": t["week"], "customer": t["customer"], "topic": t["topic"],
+                    "last": mine[-1] if mine else None, "rounds": rounds})
+    areas = Counter(a.strip() for r in rows for a in r["놓친"].split(",") if a.strip() and a.strip() != "없음")
+    fixes = Counter(r["고칠"] for r in rows if r["고칠"])
+    return {"topics": out,
+            "missed": [{"area": a, "count": n, "ratio": n / len(rows)} for a, n in areas.most_common()],
+            "fixes": [{"text": f, "count": n} for f, n in fixes.most_common()],
+            "rows": rows}
+
+
+REVEAL_MARK = "\n## 봉인 공개\n"
+
+
+def graded(name, round_name):
+    """채점이 끝난 의뢰인지: 대화 파일에 봉인 공개가 저장돼 있는지로 본다.
+    (기록.md로 보면, 의뢰 파일을 지우고 같은 주제를 다시 할 때 남은 기록 줄 때문에 막힌다)"""
+    talk = TALK / f"{round_name}.md"
+    if not talk.exists():
+        return False
+    parts = talk.read_text().split("\n---\n", 1)  # 발언 안의 "---" 줄은 one_block이 바꿔 둔다
+    tail = parts[1] if len(parts) == 2 else ""
+    return REVEAL_MARK in "\n" + tail
+
+
+def pending_file(round_name):
+    return GRADE / f"{round_name}.pending.json"
+
+
+def result_file(round_name):
+    return GRADE / f"{round_name}.json"
+
+
+def base_name(round_name):
+    return round_name[:-len(RETRY)] if round_name.endswith(RETRY) else round_name
+
+
+def check_open(round_name):
+    """인터뷰와 글 저장은 채점을 시작하기 전에만 된다 (채점 근거에 봉인이 섞여 나올 수 있어서)."""
+    if graded(base_name(round_name), round_name):
+        die("이 의뢰는 이미 채점까지 끝났어요.")
+    if pending_file(round_name).exists():
+        die("채점을 시작한 의뢰라 고칠 수 없어요.")
+
+
+# ---------- new ----------
+def make_round(name):
+    t = topic_of(name)
+    round_name, retry_note = name, ""
+    if (SEAL / f"{name}.json").exists():
+        if (SEAL / f"{name}{RETRY}.json").exists():
+            die(f"{name}은 새 의뢰·재도전을 다 했어요.")
+        if not graded(name, name):
+            die(f"{name}은 아직 채점 전이에요. 이어서 하려면 ./fde go {name}")
+        round_name = name + RETRY
+        prev = load_seal(name)
+        retry_note = ("이건 같은 고객·요청의 두 번째 연습이다. customer와 request는 아래와 똑같이 쓰고, "
+                      "숨은 제약과 진짜 문제는 이전 연습과 다르게 만든다(영역 조합도 다르게).\n"
+                      f"customer: {prev['customer']}\nrequest: {prev['request']}\n"
+                      f"이전 연습 제약 영역: {', '.join(c['area'] for c in prev['constraints'])}\n"
+                      f"이전 연습 진짜 문제: {prev['real_problem']['fact']}")
+    for old in (pending_file(round_name), result_file(round_name)):
+        if old.exists():  # 지운 봉인으로 채점한 파일이 새 의뢰에 섞이지 않게
+            die(f"채점/{old.name}가 남아 있어요. 지운 봉인의 채점이라서, 이 파일을 지운 다음 다시 ./fde new {name} 하세요.")
+    if (TALK / f"{round_name}.md").exists():
+        # 봉인만 지우고 다시 new 하면 옛 봉인으로 나눈 대화가 새 봉인에 이어 붙는다. 그걸 막는다.
+        die(f"대화/{round_name}.md가 남아 있어요. 지운 봉인으로 나눈 대화라서, "
+            f"이 파일을 지운 다음 다시 ./fde new {name} 하세요.")
+    seal = claude_json(fill("봉인.md", 고객=t["customer"], 주제=t["topic"],
+                            유형=f"{t['week']}주차 · {WEEK_TYPE[t['week']]}", 재도전=retry_note))
+    if len(seal.get("constraints", [])) != 3:
+        die("봉인에 제약이 3개가 아니에요. 다시 실행해 주세요.")
+    seal["week"] = t["week"]
+    for d in (SEAL, HYP, DOC, TALK):
+        d.mkdir(exist_ok=True)
+    (SEAL / f"{round_name}.json").write_text(json.dumps(seal, ensure_ascii=False, indent=2))
+    (HYP / f"{round_name}.md").write_text(HYP_TEMPLATE)
+    (DOC / f"{round_name}.md").write_text(DOC_TEMPLATE)
+    return {"round": round_name, "customer": seal["customer"], "request": seal["request"]}
+
+
+def cmd_new(name):
+    print("🫧 봉인 만드는 중… (1분 안팎)")
+    r = make_round(name)
+    print(f"\n고객: {r['customer']}\n요청: \"{r['request']}\"\n")
+    print(f"→ 가설/{r['round']}.md, 문제정의/{r['round']}.md 만들었어요. 가설부터 쓰고 ./fde go {name}")
+
+
+# ---------- go ----------
+def roleplay_system(seal):
+    # 3주차가 아니면 people을 무시 (Claude가 JSON 예시를 그대로 베껴 넣는 경우 대비)
+    people = "\n".join(f"[{p['label']}] {p['stance']}" for p in seal.get("people") or []) if seal.get("week") == "3" else ""
+    constraints = "\n".join(f"- ({c['area']}) {c['fact']}\n  공개 조건: {c['unlock']}" for c in seal["constraints"])
+    return fill("고객.md", customer=seal["customer"], request=seal["request"], situation=seal["situation"],
+                persona=seal["persona"], twist=seal.get("twist", ""),
+                people=f"함께 나온 사람 (말할 때 [이름표]를 붙인다):\n{people}" if people else "",
+                constraints=constraints, real_problem=seal["real_problem"]["fact"],
+                real_unlock=seal["real_problem"]["unlock"])
+
+
+def talk_entries(round_name):
+    """대화 파일의 발언들("나: …", "고객: …"). 끝에 붙은 봉인 공개는 뺀다."""
+    talk_file = TALK / f"{round_name}.md"
+    if not talk_file.exists():
+        return []
+    text = talk_file.read_text().split("\n---\n", 1)[0]
+    return [e.strip() for e in text.split("\n\n") if e.strip()]
+
+
+def transcript(round_name):
+    lines, turn = [], 0
+    for e in talk_entries(round_name):
+        if e.startswith("나:"):
+            turn += 1
+            lines.append({"who": "me", "text": e[2:].strip(), "turn": turn})
+        else:
+            lines.append({"who": "customer", "text": re.sub(r"^고객:\s*", "", e), "turn": None})
+    return lines
+
+
+def one_block(text):
+    # 대화 파일은 발언 사이를 빈 줄로, 대화와 봉인 공개를 "---" 줄로 나눈다.
+    # 발언 안의 빈 줄과 "---" 줄을 그대로 두면 발언이 쪼개지거나 대화가 잘린다.
+    text = re.sub(r"^\s*-{3,}\s*$", "—", text.strip(), flags=re.M)
+    return re.sub(r"\n\s*\n+", "\n", text)
+
+
+def customer_reply(round_name, text):
+    check_open(round_name)
+    msg = one_block(text)
+    if not msg:
+        die("할 말을 적어 주세요.")
+    entries = talk_entries(round_name)
+    seal = load_seal(round_name)
+    prompt = "\n".join(entries + [f"나: {msg}"]) + "\n\n위 대화에 이어 고객의 다음 말만 출력해."
+    reply = one_block(re.sub(r"^고객:\s*", "", claude(prompt, roleplay_system(seal))))
+    if not reply:
+        die("고객 답이 비어 있어요. 다시 보내 주세요.")
+    # 답을 기다리는 1분 사이 터미널과 웹이 같은 의뢰를 썼거나 채점을 시작했을 수 있다
+    check_open(round_name)
+    if talk_entries(round_name) != entries:
+        die("그 사이 다른 곳에서 대화가 바뀌었어요. 새로고침하고 다시 보내 주세요.")
+    TALK.mkdir(exist_ok=True)  # 답을 받은 뒤에만 쓴다: 실패하면 내 말도 남지 않는다
+    (TALK / f"{round_name}.md").write_text("\n\n".join(entries + [f"나: {msg}", f"고객: {reply}"]) + "\n")
+    return reply
+
+
+def save_text(round_name, kind, text):
+    folder = {"hyp": HYP, "doc": DOC}.get(kind)
+    if folder is None:
+        die("저장할 수 없는 글이에요.")
+    load_seal(round_name)  # 없는 의뢰면 여기서 멈춘다
+    check_open(round_name)
+    (folder / f"{round_name}.md").write_text(text)
+
+
+def read_or_empty(path):
+    return path.read_text() if path.exists() else ""
+
+
+def round_view(round_name):
+    name = base_name(round_name)
+    t = topic_of(name)
+    seal = load_seal(round_name)  # 고객과 요청만 꺼낸다. 봉인의 나머지는 절대 넣지 않는다
+    prev = last_log_row()
+    state = ("graded" if graded(name, round_name)
+             else "grading" if pending_file(round_name).exists() else "open")
+    hyp, doc = read_or_empty(HYP / f"{round_name}.md"), read_or_empty(DOC / f"{round_name}.md")
+    return {"round": round_name, "name": name, "week": t["week"],
+            "customer": seal["customer"], "request": seal["request"], "retry": round_name.endswith(RETRY),
+            "hypothesis": hyp, "doc": doc,
+            "hyp_empty": hyp in ("", HYP_TEMPLATE), "doc_empty": doc in ("", DOC_TEMPLATE),
+            "transcript": transcript(round_name), "state": state,
+            "prev": {"missed": prev.get("놓친", ""), "fix": prev.get("고칠", "")} if prev else None}
+
+
+def cmd_go(name):
+    round_name = current(name)
+    check_open(round_name)
+    seal = load_seal(round_name)
+    if read_or_empty(HYP / f"{round_name}.md") in ("", HYP_TEMPLATE):
+        print("🫧 가설이 아직 비어 있어요. 그래도 시작할게요.")
+    prev = last_log_row()
+    print(f"\n고객: {seal['customer']}\n요청: \"{seal['request']}\"")
+    if prev:
+        print(f"지난 의뢰에서 놓친 영역: {prev.get('놓친', '')}\n고칠 것: {prev.get('고칠', '')}")
+    entries = talk_entries(round_name)
+    if entries:  # 터미널이 꺼졌거나 '끝' 뒤에 더 하고 싶을 때: 이어서 한다
+        print("\n🫧 저장된 대화에 이어서 해요. 마지막 부분:\n\n" + "\n\n".join(entries[-2:]))
+        print("\n이어서 말하세요. 끝내려면 '끝'만 입력. (처음부터 하려면 '끝' 후 대화 파일을 지우고 다시)\n")
+    else:
+        print("\n먼저 말을 거세요. 끝내려면 '끝'만 입력.\n")
+    started = time.monotonic()  # 이어하기면 이번 실행부터 다시 센다
+    while True:
+        try:
+            msg = input("나: ").strip()
+        except (EOFError, KeyboardInterrupt):  # Ctrl+C도 '끝'으로. 대화는 매 턴 저장돼 있다
+            msg = "끝"
+        if not msg:
+            continue
+        if msg == "끝":
+            break
+        reply = customer_reply(round_name, msg)
+        minutes = int((time.monotonic() - started) // 60)
+        print(f"고객: {reply}\n  [{minutes}분]\n")
+    if not talk_entries(round_name):
+        die("대화가 없어서 저장하지 않았어요.")
+    print(f"\n→ 대화/{round_name}.md 저장. 문제정의/{round_name}.md 쓰고 ./fde doc {name}")
+
+
+# ---------- doc ----------
+def majority(values):
+    """3번 채점 중 2번 이상 같은 값. 다 갈리면 None."""
+    value, count = Counter(values).most_common(1)[0]
+    return value if count >= 2 else None
+
+
+def norm(score):
+    """1, 1.0, "1" → "1" / 0.5 → "0.5" / "○" → "○". 표기만 달라 갈리는 걸 막는다."""
+    try:
+        return fmt(float(score))
+    except (TypeError, ValueError):
+        return str(score).strip()
+
+
+def fmt(n):
+    return str(int(n)) if float(n).is_integer() else str(n)
+
+
+def numbered_transcript(round_name):
+    """채점 프롬프트용 대화. 내 발언 앞에 번호를 붙여 채점이 발언 번호를 돌려줄 수 있게 한다."""
+    return "\n\n".join(f"나[{l['turn']}]: {l['text']}" if l["who"] == "me" else f"고객: {l['text']}"
+                       for l in transcript(round_name))
+
+
+def settle(runs, choices):
+    """세 채점의 다수결 값. 다 갈렸거나 다수결 값이 고를 값 밖이면 None(사람이 고른다)."""
+    value = majority([norm(r["score"]) for r in runs])
+    return value if value in choices else None
+
+
+def grade_items(seal, finds):
+    """(키, 이름, 세 채점, 고를 값). 키는 화면과 주고받는 이름."""
+    items = [(f"c{i}", f"제약 {i+1} ({c['area']})", [f["constraints"][i] for f in finds], ["1", "0.5", "0"])
+             for i, c in enumerate(seal["constraints"])]
+    items.append(("real", "진짜 문제", [f["real_problem"] for f in finds], ["○", "△", "✕"]))
+    items.append(("hyp", "가설", [f["hypothesis"] for f in finds], ["○", "△", "✕"]))
+    return items
+
+
+def grade(round_name):
+    """채점 3번 + 마무리 1번을 돌려 임시 파일에 두고 요약을 돌려준다. 임시 파일이 있으면 다시 돌리지 않는다."""
+    name = base_name(round_name)
+    if graded(name, round_name):
+        die("이 의뢰는 이미 채점했어요.")
+    pending = pending_file(round_name)
+    if "finds" not in (read_pending(round_name) if pending.exists() else {}):
+        # 시작 표시만 있는 파일은 채점 중에 끊긴 것이라 다시 돌린다(웹은 같은 의뢰 채점을 한 번에 하나만 받는다)
+        if not talk_entries(round_name):
+            die("인터뷰 기록이 없어요. 먼저 인터뷰를 해 주세요.")
+        doc = read_or_empty(DOC / f"{round_name}.md")
+        if doc in ("", DOC_TEMPLATE):
+            die(f"문제정의/{round_name}.md가 아직 비어 있어요.")
+        seal = load_seal(round_name)
+        ctx = dict(seal=json.dumps(seal, ensure_ascii=False, indent=2), transcript=numbered_transcript(round_name),
+                   doc=doc, hypothesis=read_or_empty(HYP / f"{round_name}.md"))
+        GRADE.mkdir(exist_ok=True)
+        pending.write_text('{"running": true}')  # 채점 시작: 이때부터 인터뷰와 글 저장을 막는다
+        try:
+            with ThreadPoolExecutor(4) as ex:
+                finds = [ex.submit(claude_json, fill("채점-찾기.md", **ctx)) for _ in range(3)]
+                close = ex.submit(claude_json, fill("채점-마무리.md", **ctx))
+                finds, close = [f.result() for f in finds], close.result()
+            if not well_formed(seal, finds, close):
+                die("채점 결과 모양이 이상해요. 다시 채점해 주세요.")
+        except BaseException:
+            pending.unlink(missing_ok=True)  # 실패하면 다시 고칠 수 있게 푼다
+            raise
+        pending.write_text(json.dumps({"finds": finds, "close": close}, ensure_ascii=False, indent=2))
+    pend = read_pending(round_name)
+    splits, decided = [], {}
+    for key, label, runs, choices in grade_items(load_seal(round_name), pend["finds"]):
+        picked = settle(runs, choices)
+        if picked is None:
+            splits.append({"key": key, "label": label, "choices": choices,
+                           "runs": [{"score": norm(r["score"]), "reason": r.get("reason", "")} for r in runs]})
+        else:
+            decided[key] = picked
+    close = pend["close"]
+    return {"splits": splits, "decided": decided,
+            "closing": {k: bool(v.get("yes")) for k, v in close["closing"].items()},
+            "doc": {k: bool(v.get("yes")) for k, v in close["doc"].items()},
+            "missed_areas": close.get("missed_areas") or [], "fix": close["fix"]}
+
+
+def well_formed(seal, finds, close):
+    """Claude가 준 채점 결과가 뒤 단계에서 쓰는 모양인지."""
+    def run_ok(r):
+        return isinstance(r, dict) and "score" in r
+    n = len(seal["constraints"])
+    return (all(isinstance(f, dict) and len(f.get("constraints") or []) == n
+                and all(map(run_ok, f["constraints"])) and run_ok(f.get("real_problem")) and run_ok(f.get("hypothesis"))
+                for f in finds)
+            and isinstance(close.get("fix"), dict) and all(isinstance(close["fix"].get(k), str) for k in ("text", "reason"))
+            and isinstance(close.get("missed_areas", []), list) and all(isinstance(a, str) for a in close.get("missed_areas", []))
+            and checks_ok(close.get("closing"), {"summary", "done_criteria", "next_step"})
+            and checks_ok(close.get("doc"), {"measurable", "out_of_scope", "llm_wrong"}))
+
+
+def checks_ok(d, keys):
+    return isinstance(d, dict) and set(d) == keys and all(isinstance(v, dict) and "yes" in v for v in d.values())
+
+
+def read_pending(round_name):
+    """채점 임시 파일. 쓰다가 끊겨 깨졌으면 지우고 다시 채점하게 한다."""
+    pending = pending_file(round_name)
+    try:
+        return json.loads(pending.read_text())
+    except ValueError:
+        pending.unlink()
+        die("채점 임시 파일이 깨져서 지웠어요. 다시 채점해 주세요.")
+
+
+def my_real_problem(doc):
+    """문제 정의서의 '## 진짜 문제' 칸에서 '>' 안내 줄을 뺀 글."""
+    m = re.search(r"^## 진짜 문제[^\n]*\n(.*?)(?=^## |\Z)", doc, re.M | re.S)
+    if not m:
+        return ""
+    return "\n".join(l for l in m.group(1).splitlines() if not l.lstrip().startswith(">")).strip()
+
+
+def finalize(round_name, picks, fix):
+    """갈린 항목을 picks({키: 값})로 정하고 기록.md, 대화 파일 끝, 결과 파일을 쓴 뒤 임시 파일을 지운다."""
+    name = base_name(round_name)
+    if graded(name, round_name):
+        die("이 의뢰는 이미 채점했어요.")
+    pending = pending_file(round_name)
+    if not pending.exists():
+        die("채점을 먼저 돌려 주세요.")
+    pend = read_pending(round_name)
+    if "finds" not in pend:
+        die("채점이 아직 끝나지 않았어요.")
+    seal, close = load_seal(round_name), pend["close"]
+    chosen = {}
+    for key, label, runs, choices in grade_items(seal, pend["finds"]):
+        value = settle(runs, choices)
+        if value is not None:
+            run = next(r for r in runs if norm(r["score"]) == value)
+        else:
+            value = norm(picks.get(key))
+            if value not in choices:
+                die(f"{label}: {'/'.join(choices)} 중에서 골라 주세요.")
+            same = next((r for r in runs if norm(r["score"]) == value), {})
+            run = {**same, "reason": "직접 판정", "short": "직접 판정"}
+        chosen[key] = (value, run)
+    fix = " ".join((fix or "").split()) or " ".join(close["fix"]["text"].split())
+    total = sum(float(chosen[f"c{i}"][0]) for i in range(len(seal["constraints"])))
+    real, real_run = chosen["real"]
+    count = lambda d: sum(bool(v.get("yes")) for v in d.values())
+    missed = close.get("missed_areas") or []
+    review = clean_review(close.get("review") or {})
+    short = lambda run: run.get("short") or first_sentence(run.get("reason", ""))
+
+    result = {
+        "round": round_name,
+        "constraints": [{"area": c["area"], "fact": c["fact"], "unlock": c["unlock"],
+                         "score": chosen[f"c{i}"][0], "short": short(chosen[f"c{i}"][1]),
+                         "reason": chosen[f"c{i}"][1].get("reason", ""),
+                         "opened_turn": turn_no(chosen[f"c{i}"][1].get("opened_turn"))}
+                        for i, c in enumerate(seal["constraints"])],
+        "real_problem": {"fact": seal["real_problem"]["fact"], "score": real, "short": short(real_run),
+                         "reason": real_run.get("reason", ""),
+                         "mine": my_real_problem(read_or_empty(DOC / f"{round_name}.md")),
+                         "accept_o": seal["real_problem"].get("accept_o", "")},
+        "hypothesis": {"score": chosen["hyp"][0], "short": short(chosen["hyp"][1])},
+        "closing": close["closing"], "doc": close["doc"], "missed_areas": missed, "fix": fix,
+        "twist": seal.get("twist", ""), "review": review,
+    }
+
+    # 채점 끝 표시(대화 파일의 봉인 공개)를 마지막에 쓴다. 중간에 끊기면 다시 마무리할 수 있게.
+    GRADE.mkdir(exist_ok=True)
+    result_file(round_name).write_text(json.dumps(result, ensure_ascii=False, indent=2))
+    cell = lambda v: " ".join(str(v).split()).replace("|", "/")  # 칸이 어긋나면 log_rows가 그 줄을 건너뛴다
+    row = [datetime.date.today().strftime("%-m/%-d"), name, seal.get("week", ""),
+           "재도전" if round_name.endswith(RETRY) else "새 의뢰", f"{fmt(total)} / 3", real, chosen["hyp"][0],
+           f"{count(close['closing'])} / 3", f"{count(close['doc'])} / 3", ", ".join(missed) or "없음", fix]
+    if not pend.get("logged"):  # 마무리가 중간에 끊겨 다시 할 때 기록 줄이 두 번 들어가지 않게
+        if not LOG.exists():
+            LOG.write_text("# 기록\n\n" + LOG_HEAD)
+        with LOG.open("a") as f:
+            f.write("| " + " | ".join(map(cell, row)) + " |\n")
+        pending.write_text(json.dumps({**pend, "logged": True}, ensure_ascii=False, indent=2))
+
+    reveal = "\n---\n" + REVEAL_MARK + "".join(f"\n### {title}\n\n{fact}\n\n채점 근거: {reason}\n"
+                                              for title, fact, reason in reveal_items(result))
+    if seal.get("twist"):
+        reveal += f"\n이번 상황의 특징: {seal['twist']}\n"
+    text = review_text(review)
+    if text:
+        reveal += f"\n## 복기\n\n{text}\n"
+    with (TALK / f"{round_name}.md").open("a") as f:
+        f.write(reveal)
+    pending.unlink()
+    return result
+
+
+def reveal_items(result):
+    items = [(f"제약 {i+1} · {c['area']} · {c['score']}점", c["fact"], c["reason"])
+             for i, c in enumerate(result["constraints"])]
+    rp = result["real_problem"]
+    return items + [(f"진짜 문제 · {rp['score']}", rp["fact"], rp["reason"])]
+
+
+def result_of(round_name):
+    if not result_file(round_name).exists():
+        die("아직 채점하지 않은 의뢰예요.")
+    return json.loads(result_file(round_name).read_text())
+
+
+def ask(prompt):
+    try:
+        return input(prompt)
+    except EOFError:  # Ctrl+D도 Ctrl+C처럼 멈춘다
+        raise KeyboardInterrupt
+
+
+def cmd_doc(name):
+    round_name = current(name)
+    if graded(name, round_name):
+        die("이 의뢰는 이미 채점했어요.")
+    if not pending_file(round_name).exists():
+        print("🫧 채점 중… (숨은 제약·진짜 문제는 3번 채점해서 다수결, 1~2분)")
+    g = grade(round_name)
+    picks = {}
+    for s in g["splits"]:
+        print(f"\n🫧 {s['label']}: 채점 3번이 다 갈렸어요. 근거를 보고 정해 주세요.")
+        for r in s["runs"]:
+            print(f"  [{r['score']}] {r['reason']}")
+        while (ans := ask(f"  {'/'.join(s['choices'])} 중: ").strip()) not in s["choices"]:
+            pass
+        picks[s["key"]] = ans
+    score = {**g["decided"], **picks}
+    total = sum(float(v) for k, v in score.items() if k.startswith("c"))
+    yn = lambda v: "○" if v else "✕"
+    cl, dc = g["closing"], g["doc"]
+    print(f"\n숨은 제약 {fmt(total)} / 3 · 진짜 문제 {score['real']} · 가설 {score['hyp']}")
+    print(f"마무리 {sum(cl.values())} / 3  (요약 확인 {yn(cl['summary'])} · 완료 기준 {yn(cl['done_criteria'])} · 다음 단계 {yn(cl['next_step'])})")
+    print(f"문제정의 {sum(dc.values())} / 3  (측정 가능한 완료 기준 {yn(dc['measurable'])} · 범위 밖 {yn(dc['out_of_scope'])} · LLM 틀릴 때 {yn(dc['llm_wrong'])})")
+    print(f"놓친 영역: {', '.join(g['missed_areas']) or '없음'}")
+    print(f"\n고칠 것(제안): {g['fix']['text']}")
+    print(wrap("근거: " + g["fix"]["reason"]))
+    fix = ask("\n고칠 것 (엔터 = 그대로, 아니면 직접 입력): ").strip()
+    result = finalize(round_name, picks, fix)
+    print("→ 기록.md에 저장했어요.")
+
+    # 화면: 정답과 근거 첫 문장만. 파일: 근거 전체 + 상황 특징 + 복기
+    print("\n\n===== 봉인 공개 =====")
+    shorts = [c["short"] for c in result["constraints"]] + [result["real_problem"]["short"]]
+    for (title, fact, _), short in zip(reveal_items(result), shorts):
+        print(f"\n[{title}]\n{wrap(fact)}\n{wrap('→ ' + short)}")
+    review = review_text(result["review"])
+    if review:
+        print("\n\n===== 복기 =====\n\n" + review)
+    print(f"\n→ 채점 근거 전체와 복기는 대화/{round_name}.md 끝에 저장했어요.")
+
+
+def wrap(text, indent="  "):
+    """한글은 한 글자가 두 칸이라 터미널 폭의 절반쯤에서 줄을 바꾼다."""
+    cols = shutil.get_terminal_size((100, 20)).columns
+    width = max(30, (cols - len(indent)) // 2 + 5)
+    return textwrap.fill(text, width, initial_indent=indent, subsequent_indent=indent)
+
+
+def first_sentence(text):
+    # 인용문 속 마침표에서 자르지 않도록 '~다.'로 끝나는 첫 문장을 우선
+    m = re.match(r".+?다\.(?=\s|$)", text.strip()) or re.match(r".+?[.!?](?=\s|$)", text.strip())
+    return m.group(0) if m else text.strip()
+
+
+def turn_no(v):
+    """발언 번호. Claude가 "3"이나 null을 줄 수도 있어서 숫자가 아니면 None."""
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def clean_review(r):
+    """채점-마무리의 복기를 결과 파일 모양으로 맞춘다. 모양이 어긋난 값은 버린다."""
+    tp = r.get("turning_point")
+    cues = [c for c in r.get("missed_cues") or [] if isinstance(c, dict)]
+    multi = r.get("multi_question_turns")
+    return {
+        "turning_point": {"turn": turn_no(tp.get("turn")), "quote": tp.get("quote", "")}
+                         if isinstance(tp, dict) and tp.get("quote") else None,
+        "missed_cues": [{"turn": turn_no(c.get("turn")), "quote": c.get("quote", ""), "better": c.get("better", "")}
+                        for c in cues],
+        "multi_question_turns": [t for t in map(turn_no, multi) if t] if isinstance(multi, list) else [],
+        "jargon": [{"turn": turn_no(j.get("turn")), "word": j.get("word", "")} if isinstance(j, dict)
+                   else {"turn": None, "word": str(j)} for j in r.get("jargon") or []],
+        "doc_misplaced": [d for d in r.get("doc_misplaced") or [] if isinstance(d, dict)],
+    }
+
+
+def review_text(r):
+    """clean_review 모양의 복기를 대화 파일·터미널용 글로."""
+    blocks = []
+    if r["turning_point"]:
+        tp = r["turning_point"]
+        blocks.append("해결책으로 넘어간 지점\n" + wrap(f"{tp['turn']}번째 발언 \"{tp['quote']}\""))
+    if r["missed_cues"]:
+        blocks.append("놓친 단서\n" + "\n".join(
+            wrap(f"- 고객: \"{c['quote']}\" → \"{c['better']}\"라고 물었으면") for c in r["missed_cues"]))
+    if r["multi_question_turns"]:
+        blocks.append(f"한 발언에 질문 여러 개: {', '.join(map(str, r['multi_question_turns']))}번 발언")
+    if r["jargon"]:
+        blocks.append(f"고객이 되물은 용어: {', '.join(j['word'] for j in r['jargon'])}")
+    if r["doc_misplaced"]:
+        blocks.append("문제 정의서 칸 정리\n" + "\n".join(
+            wrap(f"- \"{d.get('text', '')}\" {d.get('now', '')} → {d.get('should', '')}: {d.get('why', '')}")
+            for d in r["doc_misplaced"]))
+    return "\n\n".join(blocks)
+
+
+def selftest():
+    assert majority(["1", "1", "0"]) == "1"
+    assert majority(["○", "△", "✕"]) is None
+    assert majority([norm(1), norm(1.0), norm("0.5")]) == "1"
+    assert norm(" ○ ") == "○" and norm(0) == "0"
+    assert first_sentence("질문이 없었다. 연습자는 물었다.") == "질문이 없었다."
+    assert fmt(2.5) == "2.5" and fmt(2.0) == "2"
+    assert len(topics()) == 12
+    print("ok")
+
+
+if __name__ == "__main__":
+    cmds = {"new": cmd_new, "go": cmd_go, "doc": cmd_doc}
+    try:
+        if len(sys.argv) == 2 and sys.argv[1] == "test":
+            selftest()
+        elif len(sys.argv) == 2 and sys.argv[1] == "web":
+            sys.path.insert(0, str(ROOT / "web"))
+            import server
+            server.serve(sys.modules[__name__])
+        elif len(sys.argv) == 3 and sys.argv[1] in cmds:
+            cmds[sys.argv[1]](sys.argv[2])
+        else:
+            die("사용법: ./fde new|go|doc 이름   (이름은 주제.md 첫 칸)")
+    except FdeError as e:
+        sys.exit(f"🫧 {e}")
+    except KeyboardInterrupt:  # 채점 임시 파일은 남아 있어 다음 doc 때 이어진다
+        sys.exit("\n🫧 멈췄어요.")
