@@ -139,6 +139,56 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(status, 409)
         self.assertFalse((self.root / ".봉인" / "테스트-학원-재도전.json").exists())
 
+    def round_files(self, r="테스트-학원"):
+        return [p for p in (self.fde.SEAL / f"{r}.json", self.fde.HYP / f"{r}.md",
+                            self.fde.DOC / f"{r}.md", self.fde.TALK / f"{r}.md") if p.exists()]
+
+    def test_drop_open_round(self):
+        self.make()
+        self.talk_and_doc()
+        status, _ = self.call("POST", "/api/rounds/테스트-학원/drop", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.round_files(), [])
+        self.assertEqual(self.state()["state"], "todo")
+        self.assertEqual(self.make()[0], 200)  # 같은 주제를 다시 받을 수 있다
+
+    def test_drop_retry_goes_back_to_graded(self):
+        self.make()
+        self.talk_and_doc()
+        self.finish()
+        self.make()
+        status, _ = self.call("POST", "/api/rounds/테스트-학원-재도전/drop", {})
+        self.assertEqual(status, 200)
+        self.assertEqual(self.round_files("테스트-학원-재도전"), [])
+        self.assertEqual(len(self.round_files()), 4)  # 첫 의뢰는 그대로
+        self.assertEqual(self.state()["state"], "graded")
+
+    def test_drop_refuses_graded_and_grading(self):
+        self.make()
+        self.talk_and_doc()
+        self.fde.claude = fake_grader([find_run(), find_run(), find_run()], CLOSE)
+        self.call("POST", "/api/rounds/테스트-학원/grade", {})
+        status, _ = self.call("POST", "/api/rounds/테스트-학원/drop", {})
+        self.assertEqual(status, 400)  # 채점을 시작한 의뢰
+        self.call("POST", "/api/rounds/테스트-학원/finalize", {"picks": {}, "fix": ""})
+        status, _ = self.call("POST", "/api/rounds/테스트-학원/drop", {})
+        self.assertEqual(status, 400)  # 채점 끝난 의뢰
+        self.assertEqual(len(self.round_files()), 4)
+
+    def test_drop_waits_for_reply(self):
+        self.make()
+        def slow(prompt, system=""):
+            time.sleep(0.5)
+            return "천천히 답해요."
+        self.fde.claude = slow
+        first = threading.Thread(target=self.call, args=("POST", "/api/rounds/테스트-학원/messages", {"text": "하나"}))
+        first.start()
+        time.sleep(0.1)
+        status, _ = self.call("POST", "/api/rounds/테스트-학원/drop", {})
+        first.join()
+        self.assertEqual(status, 409)
+        self.assertEqual(len(self.round_files()), 4)
+
     def test_rejects_other_sites(self):
         import http.client
         port = self.httpd.server_address[1]

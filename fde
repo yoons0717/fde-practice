@@ -346,6 +346,15 @@ def save_text(round_name, kind, text):
     (folder / f"{round_name}.md").write_text(text)
 
 
+def drop_round(round_name):
+    """채점 전 의뢰를 지운다(봉인·가설·문제 정의서·대화). 봉인은 열지 않고 파일만 지운다. 기록.md는 그대로."""
+    if not (SEAL / f"{round_name}.json").exists():
+        die("없는 의뢰예요.")
+    check_open(round_name)
+    for folder, ext in ((TALK, "md"), (HYP, "md"), (DOC, "md"), (SEAL, "json")):  # 봉인은 마지막에: 중간에 멈춰도 진행 중으로 남는다
+        (folder / f"{round_name}.{ext}").unlink(missing_ok=True)
+
+
 def read_or_empty(path):
     return path.read_text() if path.exists() else ""
 

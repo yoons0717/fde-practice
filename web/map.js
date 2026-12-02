@@ -30,12 +30,27 @@ function TopicButtons({ t, make, view }) {
   return result;
 }
 
-function TopicCard({ t, last, make }) {
+function TopicCard({ t, last, make, refresh }) {
   const [view, setView] = useState(null); // 의뢰가 있으면: 요청 한 줄, 어디까지 했는지
+  const [asking, setAsking] = useState(false); // 지우기 전에 카드 안에서 한 번 더 묻는다
+  const [dropping, setDropping] = useState(false);
   useEffect(() => {
     setView(null);
     if (t.round) api('GET', `rounds/${enc(t.round)}`).then(setView).catch(() => {});
   }, [t.name, t.round, t.state]);
+
+  async function drop() {
+    setDropping(true);
+    try {
+      await api('POST', `rounds/${enc(t.round)}/drop`, {});
+      setAsking(false);
+      refresh();
+    } catch {
+      // 이유는 알림 줄에 나온다
+    } finally {
+      setDropping(false);
+    }
+  }
   const progress = t.state === 'doing' && view ? RESUME[resumeScreen(view)][1](view)
     : last ? `지난 의뢰: 제약 ${last['제약']} · 진짜 문제 ${last['진짜']}`
     : t.state === 'todo' ? '아직 다녀오지 않았어요.' : '';
@@ -51,6 +66,13 @@ function TopicCard({ t, last, make }) {
     <div class="app-actions" style="justify-content: flex-start; margin-top: 8px;">
       <${TopicButtons} t=${t} make=${make} view=${view} />
     </div>
+    ${t.state === 'doing' && view && view.state === 'open' && (asking
+      ? html`<div class="app-drop" role="group" aria-label="의뢰 지우기 확인">
+          <span class="label">가설·대화·문제 정의서가 모두 사라져요. 지울까요?</span>
+          <${PixelButton} busy=${dropping} onClick=${drop}>지우기</${PixelButton}>
+          <${PixelButton} kind="ghost" disabled=${dropping} onClick=${() => setAsking(false)}>취소</${PixelButton}>
+        </div>`
+      : html`<button type="button" class="app-more-btn" style="margin-top: 8px;" onClick=${() => setAsking(true)}>의뢰 지우고 처음부터</button>`)}
     ${t.state === 'making' && html`<div class="label app-muted">1분 안팎 걸려요. 다 되면 "편지 열기"로 바뀌어요. 그 사이 다른 곳에 가도 돼요.</div>`}
   </div>`;
 }
@@ -120,7 +142,7 @@ export function VillageMap() {
         </div>
       </div>
       <div class="app-side">
-        ${t && html`<${TopicCard} key=${t.name} t=${t} last=${last(t.name)} make=${make} />`}
+        ${t && html`<${TopicCard} key=${t.name} t=${t} last=${last(t.name)} make=${make} refresh=${refresh} />`}
         <${NotePaper}>
           <div class="title">📌 ${week.week}주차 화분</div>
           <div class="label">새 의뢰 셋 중 꽃 두 송이(제약 2점 이상 + 진짜 문제 ○)면 이번 주 통과</div>

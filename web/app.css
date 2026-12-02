@@ -108,3 +108,8 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-chip { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; background: var(--bar); color: var(--ink);
   border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 0 var(--space-2); white-space: nowrap; }
 .app-request { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; color: var(--ink); margin-top: var(--space-1); }
+
+/* 의뢰 지우기 확인: 카드 안에서 묻는다 (브라우저 확인 창은 쓰지 않는다) */
+.app-drop { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-2);
+  padding: var(--space-2); background: var(--fail-bg); border: var(--border-thin) solid var(--fail); border-radius: var(--radius-tag); }
+.app-drop .label { flex-basis: 100%; color: var(--fail); }

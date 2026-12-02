@@ -96,6 +96,9 @@ def make_handler(fde):
         if method == "POST" and action == "messages":
             reply = one_at_a_time(r, lambda: fde.customer_reply(r, text_of(body, "text")))
             return {"reply": reply, "transcript": fde.transcript(r)}
+        if method == "POST" and action == "drop":
+            one_at_a_time(r, lambda: fde.drop_round(r))  # 답·채점이 도는 중에는 지우지 않는다
+            return {"ok": True}
         if method == "POST" and action == "grade":
             return one_at_a_time(r, lambda: fde.grade(r))
         if method == "POST" and action == "finalize":
