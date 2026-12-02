@@ -145,6 +145,11 @@ class RoundTest(unittest.TestCase):
         self.assertEqual([l["turn"] for l in self.fde.transcript(r)], [1, None, 2])
         self.assertEqual([l["who"] for l in self.fde.transcript(r)], ["me", "customer", "me"])
 
+    def test_round_view_place(self):
+        # 화면 제목과 이름표는 주제.md의 고객 칸(짧은 이름)을 쓴다
+        r = self.new_round()
+        self.assertEqual(self.fde.round_view(r)["place"], "동네 학원")
+
     def test_round_view_hides_seal(self):
         r = self.new_round()
         text = json.dumps(self.fde.round_view(r), ensure_ascii=False)

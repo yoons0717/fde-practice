@@ -129,7 +129,7 @@ def current(name):
         return name + RETRY
     if (SEAL / f"{name}.json").exists():
         return name
-    die(f"아직 봉인이 없어요. 먼저 ./fde new {name}")
+    die(f"아직 의뢰가 없어요. 먼저 ./fde new {name}")
 
 
 def load_seal(round_name):
@@ -253,15 +253,15 @@ def make_round(name):
                       f"이전 연습 진짜 문제: {prev['real_problem']['fact']}")
     for old in (pending_file(round_name), result_file(round_name)):
         if old.exists():  # 지운 봉인으로 채점한 파일이 새 의뢰에 섞이지 않게
-            die(f"채점/{old.name}가 남아 있어요. 지운 봉인의 채점이라서, 이 파일을 지운 다음 다시 ./fde new {name} 하세요.")
+            die(f"채점/{old.name}가 남아 있어요. 지운 의뢰의 채점이라서, 이 파일을 지운 다음 다시 ./fde new {name} 하세요.")
     if (TALK / f"{round_name}.md").exists():
         # 봉인만 지우고 다시 new 하면 옛 봉인으로 나눈 대화가 새 봉인에 이어 붙는다. 그걸 막는다.
-        die(f"대화/{round_name}.md가 남아 있어요. 지운 봉인으로 나눈 대화라서, "
+        die(f"대화/{round_name}.md가 남아 있어요. 지운 의뢰로 나눈 대화라서, "
             f"이 파일을 지운 다음 다시 ./fde new {name} 하세요.")
     seal = claude_json(fill("봉인.md", 고객=t["customer"], 주제=t["topic"],
                             유형=f"{t['week']}주차 · {WEEK_TYPE[t['week']]}", 재도전=retry_note))
     if len(seal.get("constraints", [])) != 3:
-        die("봉인에 제약이 3개가 아니에요. 다시 실행해 주세요.")
+        die("편지를 제대로 만들지 못했어요. 다시 해 주세요.")
     seal["week"] = t["week"]
     for d in (SEAL, HYP, DOC, TALK):
         d.mkdir(exist_ok=True)
@@ -272,7 +272,7 @@ def make_round(name):
 
 
 def cmd_new(name):
-    print("🫧 봉인 만드는 중… (1분 안팎)")
+    print("🫧 편지가 오는 중… (1분 안팎)")
     r = make_round(name)
     print(f"\n고객: {r['customer']}\n요청: \"{r['request']}\"\n")
     print(f"→ 가설/{r['round']}.md, 문제정의/{r['round']}.md 만들었어요. 가설부터 쓰고 ./fde go {name}")
@@ -358,7 +358,7 @@ def round_view(round_name):
     state = ("graded" if graded(name, round_name)
              else "grading" if pending_file(round_name).exists() else "open")
     hyp, doc = read_or_empty(HYP / f"{round_name}.md"), read_or_empty(DOC / f"{round_name}.md")
-    return {"round": round_name, "name": name, "week": t["week"],
+    return {"round": round_name, "name": name, "week": t["week"], "place": t["customer"],
             "customer": seal["customer"], "request": seal["request"], "retry": round_name.endswith(RETRY),
             "hypothesis": hyp, "doc": doc,
             "hyp_empty": hyp in ("", HYP_TEMPLATE), "doc_empty": doc in ("", DOC_TEMPLATE),
@@ -646,7 +646,7 @@ def cmd_doc(name):
     print("→ 기록.md에 저장했어요.")
 
     # 화면: 정답과 근거 첫 문장만. 파일: 근거 전체 + 상황 특징 + 복기
-    print("\n\n===== 봉인 공개 =====")
+    print("\n\n===== 봉투 열기 =====")
     shorts = [c["short"] for c in result["constraints"]] + [result["real_problem"]["short"]]
     for (title, fact, _), short in zip(reveal_items(result), shorts):
         print(f"\n[{title}]\n{wrap(fact)}\n{wrap('→ ' + short)}")

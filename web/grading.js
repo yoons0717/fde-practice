@@ -1,6 +1,6 @@
 // 문제 정의서(다듬고 제출)와 채점 중(갈린 항목 고르기 → 점수 요약 → 고칠 것) 화면.
 import { html, useState, useEffect, useRef } from './preact-htm.js';
-import { api, enc, go, notify, GameWindow, PixelButton, Stamp, NotePaper, AutoText, MoreText, Fold, ReplayLine, useAutosave } from './parts.js';
+import { api, enc, go, notify, roundLabel, GameWindow, PixelButton, Stamp, NotePaper, AutoText, MoreText, Fold, ReplayLine, useAutosave } from './parts.js';
 import { shortName } from './talk.js';
 
 // ---------- 문제 정의서 ----------
@@ -45,17 +45,17 @@ export function Doc({ view }) {
   const back = () => leave('talk');
   const submit = () => leave('grading');
 
-  return html`<${GameWindow} title=${`📄 문제 정의서 · ${view.round}`} status=${doc.status}>
+  return html`<${GameWindow} title=${`📄 문제 정의서 · ${roundLabel(view)}`} status=${doc.status}>
     <div class="app-split">
       <div class="app-main">
-        <label for="doc" class="label app-muted">문제 정의서 (파일 내용 그대로)</label>
+        <label for="doc" class="label app-muted">문제 정의서</label>
         <nav class="app-toc" aria-label="칸으로 가기">
           ${heads.map(([l, i]) => html`<button type="button" onClick=${() => jump(i)}>${l.slice(3)}</button>`)}
         </nav>
         <${AutoText} id="doc" value=${doc.text} onInput=${doc.change} textRef=${box} />
       </div>
       <div class="app-side">
-        <${Fold} title=${`대화 기록 · 줄을 누르면 커서 자리에 인용 · 내 발언 ${view.transcript.filter((l) => l.who === 'me').length}개`}>
+        <${Fold} title="대화 기록 · 누르면 문서에 인용돼요">
           ${view.transcript.map((l) => html`<${ReplayLine} who=${l.who === 'me' ? `나 ${l.turn}` : name}
             onClick=${() => quote(l.text)}>${l.text}</${ReplayLine}>`)}
         </${Fold}>
@@ -110,7 +110,7 @@ export function Grading({ view }) {
     }
   }
 
-  const title = `⚖ 채점 · ${view.round}`;
+  const title = `⚖ 채점 · ${roundLabel(view)}`;
   if (failed) {
     return html`<${GameWindow} title=${title}><div class="app-actions" style="justify-content: flex-start;">
       <${PixelButton} onClick=${run}>다시 채점</${PixelButton}></div></${GameWindow}>`;
@@ -126,7 +126,7 @@ export function Grading({ view }) {
     ${g.splits.length > 0 && html`<${NotePaper}>
       <div class="title">1. 의견이 갈린 항목</div>
       ${g.splits.map((s) => html`<div style="margin-top: 8px;">
-        <div class="label app-muted">${s.label} · 세 채점이 모두 달랐어요. 근거를 보고 골라 주세요.</div>
+        <div class="label app-muted">${s.label} · 채점관 세 명의 의견이 모두 달랐어요. 근거를 보고 골라 주세요.</div>
         <div class="app-cards" style="margin-top: 6px;">
           ${s.runs.map((r) => html`<div class=${'pv-box' + (picks[s.key] === r.score ? ' pv-seal--selected' : '')}>
             <${Stamp} value=${r.score} /><${MoreText} text=${r.reason} />
@@ -160,7 +160,7 @@ export function Grading({ view }) {
           onInput=${(e) => setFix(e.target.value)} />
         <div class="label app-muted" style="margin-top: 6px;"><${MoreText} text=${'근거: ' + g.fix.reason} /></div>
         <div class="app-actions" style="margin-top: 10px;">
-          <${PixelButton} busy=${busy} onClick=${confirm}>확인 → 봉인 공개</${PixelButton}>
+          <${PixelButton} busy=${busy} onClick=${confirm}>확인 → 봉투 열기</${PixelButton}>
         </div>
       </${NotePaper}>`}
   </${GameWindow}>`;

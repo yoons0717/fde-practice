@@ -10,6 +10,17 @@ export function go(round, screen, replace = false) {
   else location.hash = hash;
 }
 
+/** 화면 제목에 쓰는 의뢰 이름: 주제.md의 고객 칸(짧은 이름), 재도전이면 꼬리를 붙인다. */
+export function roundLabel(view) {
+  return view.place + (view.retry ? ' · 재도전' : '');
+}
+
+/** 진행 중인 의뢰를 "이어 하기"로 열 때 갈 화면. 마을 버튼 글과 화면 바로잡기가 같이 쓴다. */
+export function resumeScreen(view) {
+  if (view.state === 'grading') return 'grading';
+  return view.transcript.length ? 'talk' : view.hyp_empty ? 'letter' : 'hyp';
+}
+
 // ---------- 오류 알림 ----------
 let showNotice = () => {};
 

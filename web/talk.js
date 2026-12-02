@@ -121,7 +121,7 @@ export function Talk({ view }) {
       <div class="app-main">
         <div class="app-actions" style="justify-content: flex-start;">
           <img class="app-sprite" src="ds/sprites/cat-customer.svg" alt="" width="48" height="48" />
-          <span class="pv-tag">${name}</span><span class="label app-muted">대화 칸만 따로 스크롤돼요</span>
+          <span class="pv-tag">${name}</span>
         </div>
         <${ChatList} lines=${shown} name=${name} waiting=${!!sending} />
         <div class="app-actions" style="flex-wrap: wrap;">

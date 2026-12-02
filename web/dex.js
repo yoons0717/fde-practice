@@ -17,19 +17,19 @@ export function Dex() {
   const n = dex.rows.length;
   const picked = dex.topics.find((t) => t.name === sel);
 
-  return html`<${GameWindow} title=${`📖 만난 고객 ${met.length} / ${dex.topics.length}`} status=${`${week.week}주차 · 화분 ${blooms}송이`}>
+  return html`<${GameWindow} title=${`📖 다녀온 곳 ${met.length} / ${dex.topics.length}`} status=${`${week.week}주차 · 화분 ${blooms}송이`}>
     <div class="app-dex">
       ${dex.topics.map((t) => t.last
         ? html`<button type="button" class=${'pv-box app-dex__tile app-card-btn' + (sel === t.name ? ' pv-seal--selected' : '')}
-            aria-pressed=${sel === t.name} onClick=${() => setSel(t.name)}>
+            aria-label=${`${t.customer} 결과`} aria-pressed=${sel === t.name} onClick=${() => setSel(t.name)}>
             <img class="app-sprite" src="ds/sprites/house-visited.svg" alt="" width="50" height="35" />
-            <span class="label">${t.name} ${t.last['진짜']}</span></button>`
+            <span class="label">${t.customer}</span><span class="caption">진짜 문제 ${t.last['진짜']}</span></button>`
         : html`<div class="pv-box app-dex__tile app-dex__tile--empty">
             <img class="app-sprite" src="ds/sprites/house-locked.svg" alt="" width="50" height="35" />
             <span class="label app-muted">${t.week}주차</span></div>`)}
     </div>
     ${picked && html`<div class="pv-box app-actions" style="justify-content: flex-start;">
-      <b>${picked.name}</b><span class="label app-muted">${picked.customer} · ${picked.topic}</span>
+      <b>${picked.customer}</b><span class="label app-muted">${picked.topic}</span>
       ${picked.rounds.map((r) => html`<${PixelButton} kind="ghost" onClick=${() => go(r, 'reveal')}>
         ${r === picked.name ? '새 의뢰 결과' : '재도전 결과'}</${PixelButton}>`)}
     </div>`}

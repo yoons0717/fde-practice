@@ -103,3 +103,8 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-flip { animation: app-flip .36s steps(3); }
 @keyframes app-flip { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .app-flip { animation: none; } }
+
+/* 마을 카드: 상태 꼬리표(점수 도장과 구분), 요청 한 줄을 가장 눈에 띄게 */
+.app-chip { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; background: var(--bar); color: var(--ink);
+  border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 0 var(--space-2); white-space: nowrap; }
+.app-request { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; color: var(--ink); margin-top: var(--space-1); }

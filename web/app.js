@@ -1,6 +1,6 @@
 // 화면 전환과 연습 화면(시작, 가설, 인터뷰, 문제 정의서, 채점 중). 결과 화면 네 개는 results.js.
 import { html, render, useState, useEffect } from './preact-htm.js';
-import { api, enc, go, notify, Notice, GameWindow, PixelButton, NoteText, useAutosave } from './parts.js';
+import { api, enc, go, notify, Notice, GameWindow, PixelButton, NoteText, useAutosave, resumeScreen, roundLabel } from './parts.js';
 import { Talk } from './talk.js';
 import { Doc, Grading } from './grading.js';
 import { Results } from './results.js';
@@ -24,7 +24,7 @@ const EDIT_SCREENS = ['letter', 'hyp', 'talk', 'doc'];
 function rightScreen(view, screen) {
   if (view.state === 'graded' && !RESULT_SCREENS.includes(screen)) return 'reveal';
   if (view.state === 'grading' && screen !== 'grading') return 'grading';
-  if (screen === 'resume') return view.transcript.length ? 'talk' : view.hyp_empty ? 'letter' : 'hyp';
+  if (screen === 'resume') return resumeScreen(view);
   if (view.state === 'open' && RESULT_SCREENS.includes(screen)) return view.transcript.length ? 'talk' : 'hyp';
   if (![...EDIT_SCREENS, 'grading', ...RESULT_SCREENS].includes(screen)) return 'hyp';
   if (screen === 'letter' && !view.hyp_empty) return 'hyp'; // 가설을 이미 쓴 의뢰는 편지를 건너뛴다
@@ -81,11 +81,11 @@ function Hyp({ view }) {
     }
   }
 
-  return html`<${GameWindow} title=${`📓 수첩 · ${view.round}`} status=${s.status || '인터뷰 전 · 준비 시간 자유'}>
+  return html`<${GameWindow} title=${`📓 가설 · ${roundLabel(view)}`} status=${s.status || '인터뷰 전 · 준비 시간 자유'}>
     <div class="app-split">
       <div class="app-main">
         <div class="pv-tabs"><span aria-selected="true">가설</span></div>
-        <div style="margin-top: -12px;"><${NoteText} id="hyp" label="가설 (파일 내용 그대로)" value=${s.text} onInput=${s.change} /></div>
+        <div style="margin-top: -12px;"><${NoteText} id="hyp" label="가설" value=${s.text} onInput=${s.change} /></div>
       </div>
       <div class="app-side">
         <div class="pv-box">

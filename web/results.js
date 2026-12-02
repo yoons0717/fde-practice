@@ -1,9 +1,9 @@
 // 결과 화면 네 개(봉인 공개, 성적표, 다시 보기, 첨삭). 모두 결과 API 하나로 그리고 위쪽 탭으로 오간다.
 import { html, useState, useEffect } from './preact-htm.js';
-import { api, enc, go, GameWindow, PixelButton, Stamp, NotePaper, SealCard, ReplayLine, MoreText } from './parts.js';
+import { api, enc, go, roundLabel, GameWindow, PixelButton, Stamp, NotePaper, SealCard, ReplayLine, MoreText } from './parts.js';
 import { shortName } from './talk.js';
 
-const TABS = [['reveal', '봉인 공개'], ['report', '성적표'], ['replay', '다시 보기'], ['redpen', '첨삭']];
+const TABS = [['reveal', '봉투 열기'], ['report', '성적표'], ['replay', '다시 보기'], ['redpen', '첨삭']];
 
 /** 첫 문장만. 카드 앞면에 정답을 한 줄로 보여줄 때 쓴다. */
 function firstSentence(text) {
@@ -19,7 +19,7 @@ export function Results({ view, screen }) {
   const [result, setResult] = useState(null);
   useEffect(() => { api('GET', `rounds/${enc(view.round)}/result`).then(setResult).catch(() => {}); }, []);
   const title = TABS.find(([k]) => k === screen)[1];
-  if (!result) return html`<${GameWindow} title=${`${title} · ${view.round}`} />`;
+  if (!result) return html`<${GameWindow} title=${`${title} · ${roundLabel(view)}`} />`;
   const Screen = { reveal: Reveal, report: Report, replay: Replay, redpen: RedPen }[screen];
   const tabs = html`<div class="app-tabs" role="tablist">
     ${TABS.map(([k, label]) => html`<${PixelButton} kind=${k === screen ? 'tag' : 'ghost'}
@@ -58,7 +58,7 @@ function Reveal({ view, result, tabs }) {
     setFresh(i);
   }
 
-  return html`<${GameWindow} title=${`✉️ 봉인 공개 · ${view.round}`}
+  return html`<${GameWindow} title=${`✉️ 봉투 열기 · ${roundLabel(view)}`}
       status=${`제약 ${total(result)} / 3 · 진짜 문제 ${rp.score} · 가설 ${result.hypothesis.score} (참고)`}>
     ${tabs}
     <div class="app-split">
@@ -132,7 +132,7 @@ function Checks({ title, items, values }) {
 
 function Report({ view, result, tabs }) {
   const count = (o) => Object.values(o).filter((v) => v && v.yes).length;
-  return html`<${GameWindow} title=${`📋 성적표 · ${view.round}`}
+  return html`<${GameWindow} title=${`📋 성적표 · ${roundLabel(view)}`}
       status=${`마무리 ${count(result.closing)} / 3 · 문서 ${count(result.doc)} / 3`}>
     ${tabs}
     <div class="app-split" style="align-items: stretch;">
@@ -190,7 +190,7 @@ function Explain({ m }) {
       <div style="margin-top: 4px;">"${m.quote}"</div></div>`;
   }
   if (m.type === 'multi') return html`<div class="title"><span class="pv-pin pv-pin--multi">2?</span> 한 발언에 질문 여러 개</div>`;
-  return html`<div class="title"><span class="pv-mark">${m.word}</span> 고객이 못 알아들은 용어</div>`;
+  return html`<div class="title"><span class="pv-mark">${m.word}</span> 어려운 말</div>`;
 }
 
 const KINDS = [['open', '🔓 제약이 드러난 질문'], ['miss', '! 놓친 단서'], ['turn', '➜ 해결책으로 넘어감'],
@@ -221,7 +221,7 @@ function Replay({ view, result, tabs }) {
   }
 
   const at = stops.indexOf(sel);
-  return html`<${GameWindow} title=${`🔁 다시 보기 · ${view.round}`} status=${`내 발언 ${mine}`}>
+  return html`<${GameWindow} title=${`🔁 다시 보기 · ${roundLabel(view)}`} status=${`내 발언 ${mine}`}>
     ${tabs}
     ${stops.length === 0 && !only && html`<div class="pv-box">표시할 순간이 없어요.</div>`}
     <div class="app-actions" style="justify-content: flex-start;">
@@ -284,7 +284,7 @@ function RedPen({ view, result, tabs }) {
   </div>`);
   const lost = wrong.filter((d) => !found.has(d));
 
-  return html`<${GameWindow} title=${`🖍 첨삭 · 칸이 틀린 문장 ${wrong.length}개`} status="문제 정의서">
+  return html`<${GameWindow} title=${`🖍 첨삭 · ${roundLabel(view)}`} status=${`칸이 틀린 문장 ${wrong.length}개`}>
     ${tabs}
     ${wrong.length === 0 && html`<div class="pv-box">칸을 모두 맞게 썼어요.</div>`}
     <${NotePaper} style="display: flex; flex-direction: column; gap: 8px;">${body}</${NotePaper}>

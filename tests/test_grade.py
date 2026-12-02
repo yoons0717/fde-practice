@@ -130,7 +130,7 @@ class GradeTest(unittest.TestCase):
         self.assertIn("숨은 제약 2.5 / 3 · 진짜 문제 △ · 가설 ✕", text)
         self.assertIn("마무리 1 / 3  (요약 확인 ○ · 완료 기준 ✕ · 다음 단계 ✕)", text)
         self.assertIn("놓친 영역: 결정권자", text)
-        self.assertIn("===== 봉인 공개 =====", text)
+        self.assertIn("===== 봉투 열기 =====", text)
         self.assertIn("[진짜 문제 · △]", text)
         self.assertIn("→ 직접 판정", text)
         self.assertIn("===== 복기 =====", text)

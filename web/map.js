@@ -1,6 +1,6 @@
 // 마을 지도(시작 화면). 주차별 구역 넷에 주제 집을 놓고, 집을 누르면 오른쪽에 주제 카드가 나온다.
 import { html, useState, useEffect, useRef } from './preact-htm.js';
-import { api, enc, go, GameWindow, PixelButton, Stamp, NotePaper } from './parts.js';
+import { api, enc, go, GameWindow, PixelButton, NotePaper, resumeScreen } from './parts.js';
 
 const SPRITE = 'ds/sprites/';
 // 구역 안에서 집을 놓는 자리 (구역 왼쪽 위 기준 %, 집 왼쪽 위)
@@ -8,36 +8,50 @@ const SLOTS = [[8, 16], [40, 34], [66, 8], [14, 60]];
 const AREAS = { 1: [0, 0], 2: [50, 0], 3: [0, 50], 4: [50, 50] };
 const TREES = [[2, 2], [44, 40], [92, 56], [50, 88], [4, 86]];
 const HOUSE = { visited: ['house-visited', '다녀온 곳'], open: ['house-open', '이번 주'], locked: ['house-locked', '다른 주'] };
+// 진행 중인 의뢰: 이어서 갈 화면 → [버튼 글, 지금 어디까지 했는지]
+const RESUME = {
+  letter: ['편지 열기', () => '편지가 도착했어요.'],
+  hyp: ['가설 이어 쓰기', () => '가설을 쓰는 중이에요.'],
+  talk: ['인터뷰 이어 하기', (v) => `인터뷰 ${v.transcript.filter((l) => l.who === 'me').length}마디까지 했어요.`],
+  grading: ['채점 화면으로', () => '채점을 시작했어요.'],
+};
 const POT = { bloom: ['pot-bloom', '꽃 핀 화분: 통과'], sprout: ['pot-sprout', '새싹 화분: 미달'], empty: ['pot-empty', '빈 화분: 아직 안 함'] };
 
 /** 주제 상태(todo/making/doing/graded/done)에 따른 버튼 */
-function TopicButtons({ t, make }) {
+function TopicButtons({ t, make, view }) {
   const result = html`<${PixelButton} kind="ghost" onClick=${() => go(t.round, 'reveal')}>결과 보기</${PixelButton}>`;
-  if (t.state === 'making') return html`<${PixelButton} busy>봉인 만드는 중…</${PixelButton}>`;
+  if (t.state === 'making') return html`<${PixelButton} busy>편지가 오는 중…</${PixelButton}>`;
   if (t.state === 'todo') return html`<${PixelButton} onClick=${() => make(t.name)}>의뢰 받기</${PixelButton}>`;
-  if (t.state === 'doing') return html`<${PixelButton} onClick=${() => go(t.round, 'resume')}>이어 하기</${PixelButton}>`;
+  if (t.state === 'doing') {
+    const label = view ? RESUME[resumeScreen(view)][0] : '이어 하기';
+    return html`<${PixelButton} onClick=${() => go(t.round, 'resume')}>${label}</${PixelButton}>`;
+  }
   if (t.state === 'graded') return html`<${PixelButton} onClick=${() => make(t.name)}>↻ 재도전</${PixelButton}>${result}`;
   return result;
 }
 
 function TopicCard({ t, last, make }) {
-  const [request, setRequest] = useState('');
+  const [view, setView] = useState(null); // 의뢰가 있으면: 요청 한 줄, 어디까지 했는지
   useEffect(() => {
-    setRequest('');
-    if (t.round) api('GET', `rounds/${enc(t.round)}`).then((v) => setRequest(v.request)).catch(() => {});
-  }, [t.name, t.round]);
-  const state = { doing: ['진행 중', '0.5'], graded: ['채점 끝', '1'], done: ['모두 끝', '1'] }[t.state];
+    setView(null);
+    if (t.round) api('GET', `rounds/${enc(t.round)}`).then(setView).catch(() => {});
+  }, [t.name, t.round, t.state]);
+  const progress = t.state === 'doing' && view ? RESUME[resumeScreen(view)][1](view)
+    : last ? `지난 의뢰: 제약 ${last['제약']} · 진짜 문제 ${last['진짜']}`
+    : t.state === 'todo' ? '아직 다녀오지 않았어요.' : '';
+  // 상태는 점수 도장과 헷갈리지 않게 작은 꼬리표로. 도장은 점수에만 쓴다
+  const state = { making: '편지 오는 중', doing: '진행 중', graded: '채점 끝', done: '모두 끝' }[t.state];
   return html`<div class="pv-box" style="padding-top: 16px;">
-    <span class="pv-tag">${t.name}</span>
+    <span class="pv-tag">${t.customer}</span>
     <div class="app-actions" style="justify-content: space-between; margin-top: 4px;">
-      <span>${t.customer} · ${t.topic}</span>${state && html`<${Stamp} value=${state[1]} text=${state[0]} />`}
+      <span class="label app-muted">${t.topic}${t.week ? ` · ${t.week}주차` : ''}</span>${state && html`<span class="app-chip">${state}</span>`}
     </div>
-    ${request && html`<div>"${request}"</div>`}
-    <div class="label app-muted">${last ? `지난 의뢰: 제약 ${last['제약']} · 진짜 문제 ${last['진짜']}` : '아직 다녀오지 않았어요.'}</div>
+    ${view && html`<div class="app-request">"${view.request}"</div>`}
+    ${progress && html`<div class="label app-muted">${progress}</div>`}
     <div class="app-actions" style="justify-content: flex-start; margin-top: 8px;">
-      <${TopicButtons} t=${t} make=${make} />
+      <${TopicButtons} t=${t} make=${make} view=${view} />
     </div>
-    ${t.state === 'making' && html`<div class="label app-muted">1분 안팎 걸려요. 다 되면 "이어 하기"로 바뀌어요. 그 사이 다른 곳에 가도 돼요.</div>`}
+    ${t.state === 'making' && html`<div class="label app-muted">1분 안팎 걸려요. 다 되면 "편지 열기"로 바뀌어요. 그 사이 다른 곳에 가도 돼요.</div>`}
   </div>`;
 }
 
@@ -93,10 +107,10 @@ export function VillageMap() {
               const [img, what] = HOUSE[week.houses[h.name]] || HOUSE.locked;
               return html`<button type="button" class=${'app-map__house' + (sel === h.name ? ' app-map__house--sel' : '')}
                   style=${`left: ${SLOTS[i][0]}%; top: ${SLOTS[i][1]}%;`} aria-pressed=${sel === h.name}
-                  aria-label=${`${h.name} (${what})`} onClick=${() => setSel(h.name)}>
+                  aria-label=${`${h.customer} (${what})`} onClick=${() => setSel(h.name)}>
                 ${week.houses[h.name] === 'visited' && html`<img class="app-sprite app-map__flag" src=${SPRITE + 'flag.svg'} alt="" width="16" height="24" />`}
                 <img class="app-sprite" src=${SPRITE + img + '.svg'} alt="" width="60" height="42" />
-                <span class="caption app-map__name">${h.name}</span>
+                <span class="caption app-map__name">${h.customer}</span>
               </button>`;
             })}
             ${w === week.week && html`<img class="app-sprite app-map__cat" src=${SPRITE + 'cat-customer.svg'} alt="지금 주차" width="48" height="48" />`}
@@ -109,7 +123,7 @@ export function VillageMap() {
         ${t && html`<${TopicCard} key=${t.name} t=${t} last=${last(t.name)} make=${make} />`}
         <${NotePaper}>
           <div class="title">📌 ${week.week}주차 화분</div>
-          <div class="label">새 의뢰 셋 중 꽃 두 송이(제약 2점 이상 + 진짜 문제 ○)면 다음 주로</div>
+          <div class="label">새 의뢰 셋 중 꽃 두 송이(제약 2점 이상 + 진짜 문제 ○)면 이번 주 통과</div>
           <div class="pv-pots" style="margin-top: 6px;">
             ${week.pots.map((p) => html`<span class=${'pv-pot' + (p.state === 'empty' ? ' pv-pot--empty' : '')}>
               <img src=${SPRITE + POT[p.state][0] + '.svg'} alt=${POT[p.state][1]} />${p.name || '남음'}</span>`)}
