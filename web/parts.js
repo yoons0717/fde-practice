@@ -1,0 +1,256 @@
+// 화면 여러 곳에서 쓰는 것: 서버 호출, 오류 알림, 자동 저장, 디자인 시스템 부품.
+import { html, useState, useEffect, useLayoutEffect, useRef } from './preact-htm.js';
+
+export const enc = encodeURIComponent;
+
+/** 화면 이동. replace면 지금 주소를 바꿔 끼워 뒤로 가기에 남지 않는다(상태에 맞게 바로잡을 때). */
+export function go(round, screen, replace = false) {
+  const hash = round ? `#${enc(round)}/${screen}` : '#';
+  if (replace) location.replace(hash);
+  else location.hash = hash;
+}
+
+// ---------- 오류 알림 ----------
+let showNotice = () => {};
+
+export function Notice() {
+  const [msg, setMsg] = useState('');
+  showNotice = setMsg;
+  if (!msg) return null;
+  return html`<div class="app-notice" role="alert"><span>${msg}</span>
+    <button type="button" aria-label="알림 닫기" onClick=${() => setMsg('')}>✕</button></div>`;
+}
+
+export function notify(msg) {
+  showNotice(msg);
+}
+
+/** 서버 호출은 이 함수 하나로. 실패하면 알림을 띄우고 예외를 던진다(입력한 내용은 화면이 그대로 둔다). */
+export async function api(method, path, body) {
+  let res;
+  try {
+    res = await fetch('/api/' + path, {
+      method,
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) {
+    notify('서버에 연결할 수 없어요. 터미널에서 ./fde web이 켜져 있는지 봐 주세요.');
+    throw e;
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    notify(data.error || '서버 오류');
+    throw Object.assign(new Error(data.error || String(res.status)), { status: res.status });
+  }
+  return data;
+}
+
+// ---------- 자동 저장 ----------
+/** 입력이 멈추고 3초 뒤 저장. 화면을 떠날 때와 save()를 부를 때도 저장한다. kind: 'hypothesis' | 'doc' */
+export function useAutosave(round, kind, initial) {
+  const [text, setText] = useState(initial);
+  const [status, setStatus] = useState('');
+  const latest = useRef(initial);
+  const saved = useRef(initial);
+  const timer = useRef();
+  const queue = useRef(Promise.resolve());
+  const path = `rounds/${enc(round)}/${kind}`;
+
+  async function put() {
+    const t = latest.current;
+    if (t === saved.current) return;
+    setStatus('저장 중…');
+    try {
+      await api('PUT', path, { text: t });
+      saved.current = t;
+      setStatus(latest.current === t ? '저장됨' : '…');
+    } catch (e) {
+      setStatus('저장 못 함');
+      throw e;
+    }
+  }
+
+  // 저장 요청은 하나씩 차례로 보낸다. 동시에 보내면 늦게 도착한 옛 글이 새 글을 덮을 수 있다
+  function save() {
+    clearTimeout(timer.current);
+    const next = queue.current.catch(() => {}).then(put);
+    queue.current = next;
+    return next;
+  }
+
+  function change(value) {
+    setText(value);
+    latest.current = value;
+    setStatus('…');
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => save().catch(() => {}), 3000);
+  }
+
+  useEffect(() => {
+    // 새로고침하거나 창을 닫을 때: 응답을 기다리지 않는 요청으로 남은 글을 보낸다
+    const flush = () => {
+      if (latest.current === saved.current) return;
+      fetch('/api/' + path, { method: 'PUT', keepalive: true, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: latest.current }) });
+    };
+    addEventListener('pagehide', flush);
+    return () => { removeEventListener('pagehide', flush); save().catch(() => {}); };
+  }, []);
+
+  return { text, change, status, save };
+}
+
+// ---------- 부품 (디자인 시스템 "파스텔 마을"과 같은 이름) ----------
+export function GameWindow({ title, status, home = true, children }) {
+  return html`<div class="pv-window app-window">
+    <div class="pv-window__bar">
+      <span class="app-bar-left">${title}</span>
+      <span class="app-bar-right">${status}${home && html`<a class="app-home" href="#dex">📖 도감</a><a class="app-home" href="#">⌂ 마을</a>`}</span>
+    </div>
+    <div class="pv-window__body">${children}</div>
+  </div>`;
+}
+
+export function PixelButton({ kind = 'main', busy = false, disabled = false, onClick, children, label }) {
+  const cls = 'pv-btn' + (kind === 'ghost' ? ' pv-btn--ghost' : kind === 'tag' ? ' pv-btn--tag' : '');
+  return html`<button type="button" class=${cls} disabled=${busy || disabled} aria-busy=${busy} aria-label=${label}
+    onClick=${onClick}>${children}</button>`;
+}
+
+const TONE = { '1': 'pass', '○': 'pass', '예': 'pass', '0.5': 'partial', '½': 'partial', '△': 'partial',
+  '0': 'fail', '✕': 'fail', '아니오': 'fail' };
+const SHOWN = { '1': '○', '0.5': '½', '0': '✕' };
+
+/** 점수 도장. value: "1"/"0.5"/"0", "○"/"△"/"✕", true/false. text를 주면 그 글을 찍는다. */
+export function Stamp({ value, text }) {
+  const v = value === true ? '예' : value === false ? '아니오' : String(value);
+  const shown = text ?? SHOWN[v] ?? v;
+  const tone = TONE[v] || 'partial';
+  const word = [...shown].length >= 2 ? ' pv-stamp--word' : '';
+  return html`<span class=${`pv-stamp pv-stamp--${tone}${word}`}>${shown}</span>`;
+}
+
+export function NotePaper({ children, style }) {
+  return html`<div class="pv-paper" style=${style}>${children}</div>`;
+}
+
+export function SealCard({ back, selected, area, score, fact, how, onClick, fresh }) {
+  if (back) {
+    return html`<button type="button" class="pv-seal pv-seal--back app-card-btn" onClick=${onClick}>? 다음 ▶</button>`;
+  }
+  return html`<button type="button" class=${'pv-seal app-card-btn' + (selected ? ' pv-seal--selected' : '') + (fresh ? ' app-flip' : '')}
+      aria-pressed=${!!selected} onClick=${onClick}>
+    <span class="pv-seal__head"><span class="pv-seal__area">${area}</span><${Stamp} value=${score} /></span>
+    <span class="pv-seal__fact">${fact}</span>
+    ${how && html`<span class="pv-seal__how">${how}</span>`}
+  </button>`;
+}
+
+/** 다시 보기의 대화 한 줄. kind: 'open' | 'miss' | 'turn' | undefined */
+export function ReplayLine({ who, kind, selected, onClick, children }) {
+  const cls = 'pv-line' + (kind ? ` pv-line--${kind}` : '') + (selected ? ' pv-line--selected' : '');
+  const inner = html`<span class="pv-line__who">${who}</span><span class="pv-line__text">${children}</span>`;
+  if (!onClick) return html`<div class=${cls}>${inner}</div>`;
+  return html`<button type="button" class=${cls + ' app-card-btn'} style="font: inherit; color: inherit; border: 0; width: 100%;"
+    aria-pressed=${!!selected} onClick=${onClick}>${inner}</button>`;
+}
+
+// ---------- 글이 많을 때 ----------
+/** 처음엔 세 줄만, "더 보기"로 펼친다. 세 줄이 안 되면 버튼이 없다. */
+export function MoreText({ text }) {
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  const box = useRef();
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!open) setLong(el.scrollHeight > el.clientHeight + 2);
+  }, [text]);
+  return html`<div>
+    <div ref=${box} class=${'app-more' + (open ? ' app-more--open' : '')}>${text}</div>
+    ${long && html`<button type="button" class="app-more-btn" onClick=${() => setOpen(!open)}>${open ? '접기' : '더 보기'}</button>`}
+  </div>`;
+}
+
+/** 쓰는 만큼 늘어나는 글상자. 최대 높이(CSS)를 넘으면 안에서 스크롤된다. */
+export function AutoText({ id, value, onInput, readOnly, paper, textRef, label, onScroll }) {
+  const box = useRef();
+  useLayoutEffect(() => {
+    const el = box.current;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 6 + 'px';
+  }, [value]);
+  return html`<textarea id=${id} aria-label=${label} class=${'app-text' + (paper ? ' app-text--paper' : '')}
+    ref=${(el) => { box.current = el; if (textRef) textRef.current = el; }}
+    value=${value} readOnly=${readOnly} onScroll=${onScroll} onInput=${(e) => onInput && onInput(e.target.value)}></textarea>`;
+}
+
+/** 3주차처럼 답이 "[이름표] 말"로 시작하면 사람별로 나눈다. 이름표가 없으면 고객 이름 하나. */
+function speakers(text, fallback) {
+  const parts = text.split(/^(?=\[[^\]\n]{1,20}\])/m).map((p) => p.trim()).filter(Boolean);
+  return parts.map((p) => {
+    const m = p.match(/^\[([^\]\n]{1,20})\]\s*/);
+    return m ? { name: m[1], text: p.slice(m[0].length) } : { name: fallback, text: p };
+  });
+}
+
+/** 말풍선 목록. 이 칸만 따로 스크롤되고, 맨 아래를 보고 있을 때만 새 답을 따라 내려간다. */
+export function ChatList({ lines, name, waiting }) {
+  const box = useRef();
+  const atBottom = useRef(true);
+  const [fresh, setFresh] = useState(false);
+  const lastMine = lines.length > 0 && lines[lines.length - 1].who === 'me';
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (atBottom.current || lastMine) {
+      el.scrollTop = el.scrollHeight;
+      atBottom.current = true;
+    } else {
+      setFresh(true);
+    }
+  }, [lines.length, waiting]); // 답이 오면 "…"이 답으로 바뀌어 개수는 같다. 그래서 둘 다 본다
+
+  function onScroll() {
+    const el = box.current;
+    atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+    if (atBottom.current) setFresh(false);
+  }
+
+  function toBottom() {
+    box.current.scrollTop = box.current.scrollHeight;
+    setFresh(false);
+  }
+
+  return html`<div class="pv-box app-chat">
+    <div class="app-chat__list" ref=${box} onScroll=${onScroll} role="log" aria-live="polite">
+      ${lines.length === 0 && !waiting && html`<div class="label app-muted">먼저 말을 거세요.</div>`}
+      ${lines.map((l) => l.who === 'me'
+        ? html`<div class="app-bubble app-bubble--me">${l.text}</div>`
+        : speakers(l.text, name).map((s) => html`<div class="app-bubble-wrap"><span class="pv-tag">${s.name}</span>
+            <div class="app-bubble">${s.text}</div></div>`))}
+      ${waiting && html`<div class="app-bubble-wrap"><span class="pv-tag">${name}</span><div class="app-bubble">…</div></div>`}
+    </div>
+    ${fresh && html`<button type="button" class="pv-btn pv-btn--tag app-chat__new" onClick=${toBottom}>새 답 ↓</button>`}
+  </div>`;
+}
+
+/** 접고 펼 수 있는 보조 칸 */
+export function Fold({ title, children }) {
+  return html`<details class="pv-box app-fold" open><summary>${title}</summary>
+    <div class="app-fold__body">${children}</div></details>`;
+}
+
+/** 공책 글상자: 파일 내용 그대로 고치되, '>' 안내 줄은 흐린 연필 글씨로 보인다.
+ *  글상자 글자는 투명하게 두고, 같은 글을 뒤에 색을 입혀 겹쳐 그린다. */
+export function NoteText({ id, value, onInput, label }) {
+  const back = useRef();
+  const lines = value.split('\n');
+  return html`<div class="app-note">
+    <div class="app-text app-text--paper app-note__back" ref=${back} aria-hidden="true">
+      ${lines.map((l) => html`<div class=${l.trimStart().startsWith('>') ? 'app-note__hint' : ''}>${l || '\u00a0'}</div>`)}
+    </div>
+    <${AutoText} id=${id} label=${label} value=${value} onInput=${onInput}
+      onScroll=${(e) => { back.current.scrollTop = e.target.scrollTop; }} />
+  </div>`;
+}

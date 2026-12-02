@@ -1,0 +1,49 @@
+/* 파스텔 마을 — component styles. Every value comes from tokens.css.
+   Pixel grid: Galmuri11 at 11/22/33px, Galmuri14 at 14px, Galmuri9 at 9px; sprites at integer scale only. */
+.pv, .pv * { box-sizing: border-box; }
+.pv { font-family: var(--font-pixel-body); color: var(--ink); word-break: keep-all; overflow-wrap: anywhere; font-size: 14px; line-height: 24px; }
+.pv b, .pv strong, .pv th { font-family: var(--font-pixel); font-size: 11px; font-weight: 700; }
+.pv-title { font-family: var(--font-pixel); font-size: 22px; line-height: 30px; font-weight: 700; margin: 0; }
+.pv-label { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; }
+.pv-window { background: var(--ground); border: var(--border-window) solid var(--line); border-radius: var(--radius-window); overflow: hidden; }
+.pv-window__bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); padding: 6px var(--space-3); background: var(--bar); font-family: var(--font-pixel); font-size: 11px; line-height: 16px; }
+.pv-window__body { padding: var(--space-3); display: flex; flex-direction: column; gap: var(--space-3); }
+.pv-box { position: relative; background: var(--card); border: var(--border-card) solid var(--line); border-radius: var(--radius-card); padding: 10px var(--space-3); }
+.pv-tag { display: inline-block; background: var(--tag); border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 0 6px; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; color: var(--ink); }
+.pv-box > .pv-tag { position: absolute; top: -10px; left: 10px; }
+.pv-next { font-size: 11px; animation: pv-blink 1s steps(2) infinite; }
+@keyframes pv-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pv-next { animation: none; } }
+.pv-btn { display: inline-block; font-family: var(--font-pixel-body); font-size: 14px; line-height: 20px; color: var(--ink); background: var(--button); border: var(--border-card) solid var(--line); border-radius: var(--radius-button); padding: 4px 12px; cursor: pointer; }
+.pv-btn--ghost { background: var(--card); }
+.pv-btn--tag { background: var(--tag); }
+.pv-btn:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.pv-stamp { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border: 3px solid currentColor; border-radius: var(--radius-round); background: var(--card); font-family: var(--font-pixel-body); font-size: 14px; line-height: 1; transform: rotate(-12deg); flex: 0 0 auto; }
+.pv-stamp--word { width: auto; height: auto; border-radius: var(--radius-tag); padding: 1px 6px; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; white-space: nowrap; }
+.pv-stamp--pass { color: var(--pass); } .pv-stamp--partial { color: var(--partial); } .pv-stamp--fail { color: var(--fail); }
+.pv-paper { background: var(--paper); border: var(--border-card) solid var(--line); border-radius: var(--radius-card); padding: 10px var(--space-3) 10px 18px; box-shadow: inset 6px 0 0 var(--paper-rule); }
+.pv-paper__hint { display: block; color: var(--pencil); font-family: var(--font-pixel); font-size: 11px; line-height: 16px; }
+.pv-paper__fix { display: block; color: var(--fail); font-family: var(--font-pixel); font-size: 11px; line-height: 16px; margin: 2px 0 6px 10px; }
+.pv-mark { background: linear-gradient(transparent 55%, var(--fail-bg) 55%); }
+.pv-tabs { display: flex; gap: 3px; }
+.pv-tabs > span { background: var(--bar); border: var(--border-thin) solid var(--line); border-bottom: 0; border-radius: var(--radius-tag) var(--radius-tag) 0 0; padding: 2px 8px; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; }
+.pv-tabs > span[aria-selected="true"] { background: var(--paper); }
+.pv-tabs + .pv-paper { border-top-left-radius: 0; }
+.pv-seal { display: flex; flex-direction: column; gap: 6px; background: var(--card); border: var(--border-card) solid var(--line); border-radius: var(--radius-card); padding: 10px; min-width: 0; }
+.pv-seal__head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.pv-seal__area { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; background: var(--bar); border-radius: 6px; padding: 0 6px; }
+.pv-seal__fact { font-family: var(--font-pixel); font-size: 11px; line-height: 18px; font-weight: 700; }
+.pv-seal__how { font-family: var(--font-pixel-small); font-size: 9px; line-height: 14px; color: var(--muted); }
+.pv-seal--selected { outline: 4px solid var(--tag); }
+.pv-seal--back { background: var(--card-back); align-items: center; justify-content: center; min-height: 110px; font-family: var(--font-pixel); font-size: 22px; line-height: 30px; font-weight: 700; }
+.pv-line { display: flex; gap: var(--space-2); align-items: flex-start; padding: 5px 6px; border-radius: var(--radius-tag); }
+.pv-line__who { flex: 0 0 76px; white-space: nowrap; font-family: var(--font-pixel); font-size: 11px; line-height: 24px; color: var(--muted); }
+.pv-line__text { flex: 1; min-width: 0; }
+.pv-line--open { background: var(--pass-bg); } .pv-line--miss { background: var(--partial-bg); } .pv-line--turn { background: var(--fail-bg); }
+.pv-line--selected { outline: 3px solid var(--line); }
+.pv-pin { display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: var(--border-thin) solid var(--line); border-radius: var(--radius-pin); font-family: var(--font-pixel); font-size: 11px; line-height: 1; vertical-align: middle; }
+.pv-pin--open { background: var(--grass); } .pv-pin--miss { background: var(--tag); } .pv-pin--turn { background: var(--pink); } .pv-pin--multi { background: var(--lilac); }
+.pv-pots { display: flex; gap: var(--space-3); align-items: flex-end; }
+.pv-pot { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 9px; line-height: 14px; font-family: var(--font-pixel-small); }
+.pv-pot img { width: 44px; height: auto; image-rendering: pixelated; }
+.pv-pot--empty { color: var(--muted); }

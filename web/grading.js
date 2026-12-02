@@ -1,0 +1,167 @@
+// 문제 정의서(다듬고 제출)와 채점 중(갈린 항목 고르기 → 점수 요약 → 고칠 것) 화면.
+import { html, useState, useEffect, useRef } from './preact-htm.js';
+import { api, enc, go, notify, GameWindow, PixelButton, Stamp, NotePaper, AutoText, MoreText, Fold, ReplayLine, useAutosave } from './parts.js';
+import { shortName } from './talk.js';
+
+// ---------- 문제 정의서 ----------
+export function Doc({ view }) {
+  const doc = useAutosave(view.round, 'doc', view.doc);
+  const [busy, setBusy] = useState(false);
+  const box = useRef();
+  const name = shortName(view.customer);
+  const heads = doc.text.split('\n').map((l, i) => [l, i]).filter(([l]) => l.startsWith('## '));
+  const empty = !doc.text.trim() || (view.doc_empty && doc.text === view.doc);
+  const why = !view.transcript.length ? '인터뷰 대화가 아직 없어요.' : empty ? '문제 정의서가 아직 처음 양식 그대로예요.' : '';
+
+  function jump(lineNo) {
+    // 그 칸 제목 줄로 커서를 옮기면 브라우저가 그 줄이 보이게 스크롤한다
+    const el = box.current;
+    const pos = doc.text.split('\n').slice(0, lineNo).join('\n').length + (lineNo ? 1 : 0);
+    el.focus();
+    el.setSelectionRange(pos, pos);
+    el.blur();
+    el.focus();
+  }
+
+  function quote(text) {
+    // 커서 자리(글상자를 떠나도 브라우저가 기억한다)에 따옴표로 넣고, 커서를 인용 뒤로
+    const el = box.current;
+    const at = el.selectionStart ?? doc.text.length;
+    const ins = `"${text}"`;
+    doc.change(doc.text.slice(0, at) + ins + doc.text.slice(el.selectionEnd ?? at));
+    setTimeout(() => { el.focus(); el.setSelectionRange(at + ins.length, at + ins.length); });
+  }
+
+  // 저장이 끝난 뒤 넘어간다. 다음 화면이 옛 글을 불러와 덮어쓰지 않게
+  async function leave(screen) {
+    setBusy(true);
+    try {
+      await doc.save();
+      go(view.round, screen);
+    } catch {
+      setBusy(false);
+    }
+  }
+  const back = () => leave('talk');
+  const submit = () => leave('grading');
+
+  return html`<${GameWindow} title=${`📄 문제 정의서 · ${view.round}`} status=${doc.status}>
+    <div class="app-split">
+      <div class="app-main">
+        <label for="doc" class="label app-muted">문제 정의서 (파일 내용 그대로)</label>
+        <nav class="app-toc" aria-label="칸으로 가기">
+          ${heads.map(([l, i]) => html`<button type="button" onClick=${() => jump(i)}>${l.slice(3)}</button>`)}
+        </nav>
+        <${AutoText} id="doc" value=${doc.text} onInput=${doc.change} textRef=${box} />
+      </div>
+      <div class="app-side">
+        <${Fold} title=${`대화 기록 · 줄을 누르면 커서 자리에 인용 · 내 발언 ${view.transcript.filter((l) => l.who === 'me').length}개`}>
+          ${view.transcript.map((l) => html`<${ReplayLine} who=${l.who === 'me' ? `나 ${l.turn}` : name}
+            onClick=${() => quote(l.text)}>${l.text}</${ReplayLine}>`)}
+        </${Fold}>
+        <${PixelButton} kind="ghost" disabled=${busy} onClick=${back}>← 인터뷰로 돌아가기</${PixelButton}>
+        <${PixelButton} busy=${busy} disabled=${!!why} onClick=${submit}>제출하고 채점받기</${PixelButton}>
+        ${why && html`<div class="label app-muted">${why}</div>`}
+        <div class="label app-muted">제출하면 가설·인터뷰·문제 정의서를 더 고칠 수 없어요.</div>
+      </div>
+    </div>
+  </${GameWindow}>`;
+}
+
+// ---------- 채점 중 ----------
+const CLOSING = [['summary', '요약 확인'], ['done_criteria', '완료 기준'], ['next_step', '다음 단계']];
+const DOC_CHECKS = [['measurable', '측정 가능한 완료 기준'], ['out_of_scope', '안 하는 것'], ['llm_wrong', 'LLM이 틀렸을 때']];
+
+function YesNo({ items, values }) {
+  return items.map(([k, label], i) => html`${i > 0 && ' · '}${label} ${values[k] ? '○' : '✕'}`);
+}
+
+export function Grading({ view }) {
+  const [g, setG] = useState(null);
+  const [failed, setFailed] = useState(false);
+  const [picks, setPicks] = useState({});
+  const [fix, setFix] = useState('');
+  const [busy, setBusy] = useState(false);
+  const alive = useRef(true);
+
+  async function run() {
+    setFailed(false);
+    try {
+      const out = await api('POST', `rounds/${enc(view.round)}/grade`, {});
+      if (!alive.current) return;
+      setG(out);
+      setFix(out.fix.text);
+    } catch (e) {
+      if (!alive.current) return;
+      // 새로고침 전에 보낸 채점이 아직 돌고 있으면 조금 뒤 다시 묻는다(끝났으면 임시 파일로 바로 온다)
+      if (e.status === 409) { notify(''); setTimeout(() => alive.current && run(), 5000); } else setFailed(true);
+    }
+  }
+
+  useEffect(() => { run(); return () => { alive.current = false; }; }, []);
+
+  async function confirm() {
+    setBusy(true);
+    try {
+      await api('POST', `rounds/${enc(view.round)}/finalize`, { picks, fix });
+      go(view.round, 'reveal');
+    } catch {
+      setBusy(false);
+    }
+  }
+
+  const title = `⚖ 채점 · ${view.round}`;
+  if (failed) {
+    return html`<${GameWindow} title=${title}><div class="app-actions" style="justify-content: flex-start;">
+      <${PixelButton} onClick=${run}>다시 채점</${PixelButton}></div></${GameWindow}>`;
+  }
+  if (!g) return html`<${GameWindow} title=${title}><div class="pv-box" role="status">채점 중… (1~2분)</div></${GameWindow}>`;
+
+  const left = g.splits.filter((s) => !picks[s.key]).length;
+  const score = { ...g.decided, ...picks };
+  const total = ['c0', 'c1', 'c2'].reduce((n, k) => n + Number(score[k] || 0), 0);
+  const count = (o) => Object.values(o).filter(Boolean).length;
+
+  return html`<${GameWindow} title=${title} status=${left ? `고를 항목 ${left}개` : '고칠 것만 남음'}>
+    ${g.splits.length > 0 && html`<${NotePaper}>
+      <div class="title">1. 의견이 갈린 항목</div>
+      ${g.splits.map((s) => html`<div style="margin-top: 8px;">
+        <div class="label app-muted">${s.label} · 세 채점이 모두 달랐어요. 근거를 보고 골라 주세요.</div>
+        <div class="app-cards" style="margin-top: 6px;">
+          ${s.runs.map((r) => html`<div class=${'pv-box' + (picks[s.key] === r.score ? ' pv-seal--selected' : '')}>
+            <${Stamp} value=${r.score} /><${MoreText} text=${r.reason} />
+          </div>`)}
+        </div>
+        <div class="app-actions" style="justify-content: flex-start; margin-top: 6px;">
+          <span class="label app-muted">내 판정</span>
+          ${s.choices.map((c) => html`<${PixelButton} kind=${picks[s.key] === c ? 'tag' : 'ghost'}
+            onClick=${() => setPicks({ ...picks, [s.key]: c })}>${c}</${PixelButton}>`)}
+        </div>
+      </div>`)}
+    </${NotePaper}>`}
+    ${left === 0 && html`
+      <div class="pv-box">
+        <div class="title">${g.splits.length ? '2. ' : ''}점수 요약</div>
+        <div class="app-actions" style="justify-content: flex-start; gap: 16px; margin-top: 6px;">
+          <span>숨은 제약 <b>${total} / 3</b></span>
+          <span>진짜 문제 <${Stamp} value=${score.real} /></span>
+          <span>가설 <${Stamp} value=${score.hyp} /></span>
+        </div>
+        <div class="app-split" style="margin-top: 10px;">
+          <div class="app-main"><div class="label app-muted">마무리 ${count(g.closing)} / 3</div><${YesNo} items=${CLOSING} values=${g.closing} /></div>
+          <div class="app-side"><div class="label app-muted">문제 정의서 ${count(g.doc)} / 3</div><${YesNo} items=${DOC_CHECKS} values=${g.doc} /></div>
+        </div>
+        <div class="label" style="margin-top: 10px;">놓친 영역: ${g.missed_areas.join(', ') || '없음'}</div>
+      </div>
+      <${NotePaper}>
+        <div class="title">${g.splits.length ? '3. ' : ''}다음 의뢰에서 고칠 것</div>
+        <label for="fix" class="label app-muted">채점관 제안이에요. 그대로 두거나 고쳐 써도 돼요.</label>
+        <input id="fix" class="app-input" style="width: 100%; box-sizing: border-box; margin-top: 6px;" value=${fix}
+          onInput=${(e) => setFix(e.target.value)} />
+        <div class="label app-muted" style="margin-top: 6px;"><${MoreText} text=${'근거: ' + g.fix.reason} /></div>
+        <div class="app-actions" style="margin-top: 10px;">
+          <${PixelButton} busy=${busy} onClick=${confirm}>확인 → 봉인 공개</${PixelButton}>
+        </div>
+      </${NotePaper}>`}
+  </${GameWindow}>`;
+}

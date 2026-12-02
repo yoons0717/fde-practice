@@ -1,0 +1,296 @@
+// 결과 화면 네 개(봉인 공개, 성적표, 다시 보기, 첨삭). 모두 결과 API 하나로 그리고 위쪽 탭으로 오간다.
+import { html, useState, useEffect } from './preact-htm.js';
+import { api, enc, go, GameWindow, PixelButton, Stamp, NotePaper, SealCard, ReplayLine, MoreText } from './parts.js';
+import { shortName } from './talk.js';
+
+const TABS = [['reveal', '봉인 공개'], ['report', '성적표'], ['replay', '다시 보기'], ['redpen', '첨삭']];
+
+/** 첫 문장만. 카드 앞면에 정답을 한 줄로 보여줄 때 쓴다. */
+function firstSentence(text) {
+  const m = text.match(/^.+?(다\.|[.!?])(?=\s|$)/);
+  return m ? m[0] : text;
+}
+
+function total(result) {
+  return result.constraints.reduce((n, c) => n + Number(c.score), 0);
+}
+
+export function Results({ view, screen }) {
+  const [result, setResult] = useState(null);
+  useEffect(() => { api('GET', `rounds/${enc(view.round)}/result`).then(setResult).catch(() => {}); }, []);
+  const title = TABS.find(([k]) => k === screen)[1];
+  if (!result) return html`<${GameWindow} title=${`${title} · ${view.round}`} />`;
+  const Screen = { reveal: Reveal, report: Report, replay: Replay, redpen: RedPen }[screen];
+  const tabs = html`<div class="app-tabs" role="tablist">
+    ${TABS.map(([k, label]) => html`<${PixelButton} kind=${k === screen ? 'tag' : 'ghost'}
+      onClick=${() => k !== screen && go(view.round, k)}>${label}</${PixelButton}>`)}
+  </div>`;
+  return html`<${Screen} view=${view} result=${result} tabs=${tabs} />`;
+}
+
+// ---------- 봉인 공개 ----------
+function useOpened(round, n) {
+  // 탭을 오가도 뒤집은 카드가 그대로 있게. 저장이 안 되는 브라우저면 매번 처음부터
+  const key = 'opened:' + round;
+  const [opened, setOpened] = useState(() => {
+    try { return Math.min(n, Number(sessionStorage.getItem(key)) || 0); } catch { return 0; }
+  });
+  function open() {
+    const next = Math.min(n, opened + 1);
+    setOpened(next);
+    try { sessionStorage.setItem(key, String(next)); } catch {}
+    return next;
+  }
+  return [opened, open];
+}
+
+function Reveal({ view, result, tabs }) {
+  const cs = result.constraints;
+  const [opened, open] = useOpened(view.round, cs.length);
+  const [sel, setSel] = useState(opened ? 0 : null);
+  const [fresh, setFresh] = useState(null); // 방금 뒤집은 카드만 뒤집히는 모양을 보인다
+  const rp = result.real_problem;
+  const name = shortName(view.customer);
+
+  function next() {
+    const i = open() - 1;
+    setSel(i);
+    setFresh(i);
+  }
+
+  return html`<${GameWindow} title=${`✉️ 봉인 공개 · ${view.round}`}
+      status=${`제약 ${total(result)} / 3 · 진짜 문제 ${rp.score} · 가설 ${result.hypothesis.score} (참고)`}>
+    ${tabs}
+    <div class="app-split">
+      <div class="app-main">
+        <div class="app-cards">
+          ${cs.map((c, i) => i < opened
+            ? html`<${SealCard} area=${c.area} score=${c.score} fact=${firstSentence(c.fact)} how=${'→ ' + c.short}
+                selected=${sel === i} fresh=${fresh === i} onClick=${() => setSel(i)} />`
+            : html`<${SealCard} back onClick=${next} />`)}
+        </div>
+        <div class="pv-box">
+          <div class="app-actions" style="justify-content: space-between;">
+            <span><span class="pv-seal__area">진짜 문제</span> <b>${rp.fact}</b></span>
+            <${Stamp} value=${rp.score} />
+          </div>
+          <div class="app-split" style="margin-top: 8px;">
+            <div class="app-main"><div class="label app-muted">내가 쓴 것</div>
+              <div class="pv-line pv-line--turn" style="white-space: pre-wrap;">${rp.mine || '(문제 정의서의 진짜 문제 칸이 비어 있어요)'}</div></div>
+            <div class="app-side"><div class="label app-muted">○가 되려면</div>
+              <div class="pv-line pv-line--open">${rp.accept_o}</div></div>
+          </div>
+          <div class="label app-muted" style="margin-top: 8px;">→ ${rp.short}</div>
+          ${rp.reason !== rp.short && html`<${MoreText} text=${rp.reason} />`}
+        </div>
+        ${result.twist && html`<${NotePaper}><b>이번 상황의 특징</b> · ${result.twist}</${NotePaper}>`}
+      </div>
+      <div class="app-side">
+        ${sel === null
+          ? html`<div class="pv-box label app-muted">"? 다음 ▶"을 눌러 카드를 한 장씩 뒤집어요. 뒤집은 카드를 누르면 여기에 자세히 나와요.</div>`
+          : html`<${CardDetail} c=${cs[sel]} i=${sel} transcript=${view.transcript} name=${name} />`}
+      </div>
+    </div>
+  </${GameWindow}>`;
+}
+
+function CardDetail({ c, i, transcript, name }) {
+  const at = transcript.findIndex((l) => l.who === 'me' && l.turn === c.opened_turn);
+  const reply = at >= 0 ? transcript.slice(at + 1).find((l) => l.who === 'customer') : null;
+  return html`<div class="pv-box">
+    <div class="title">제약 ${i + 1} · ${c.area}</div>
+    <div class="app-actions" style="justify-content: flex-start;"><${Stamp} value=${c.score} /><span>${c.short}</span></div>
+    <div style="margin-top: 6px;">${c.fact}</div>
+    <div class="label" style="margin-top: 8px;"><b>드러나는 조건</b> · ${c.unlock}</div>
+    <div class="label" style="margin-top: 8px;"><b>근거</b></div>
+    <${MoreText} text=${c.reason} />
+    ${at >= 0 && html`<div style="display: flex; flex-direction: column; gap: 4px; margin-top: 8px;">
+      <div class="label"><b>드러난 순간</b></div>
+      <${ReplayLine} who=${`나 ${c.opened_turn}`} kind="open">${transcript[at].text}</${ReplayLine}>
+      ${reply && html`<${ReplayLine} who=${name}>${reply.text}</${ReplayLine}>`}
+    </div>`}
+  </div>`;
+}
+
+// ---------- 성적표 ----------
+const CLOSING = [['summary', '요약해서 맞는지 확인받았다'], ['done_criteria', '완료 기준을 합의했다'], ['next_step', '다음 단계를 합의했다']];
+const DOC_CHECKS = [['measurable', '완료 기준이 측정 가능하다'], ['out_of_scope', '안 하는 것을 적었다'], ['llm_wrong', 'LLM이 틀렸을 때를 적었다']];
+
+function Checks({ title, items, values }) {
+  return html`<div class="pv-box app-main">
+    <div class="title">${title}</div>
+    ${items.map(([k, label]) => {
+      const v = values[k] || {};
+      return html`<div class="app-row" style="align-items: flex-start; flex-wrap: nowrap;">
+        <${Stamp} value=${!!v.yes} />
+        <div style="min-width: 0;">${label}
+          ${!v.yes && v.reason && html`<div class="label app-muted"><${MoreText} text=${v.reason} /></div>`}</div>
+      </div>`;
+    })}
+  </div>`;
+}
+
+function Report({ view, result, tabs }) {
+  const count = (o) => Object.values(o).filter((v) => v && v.yes).length;
+  return html`<${GameWindow} title=${`📋 성적표 · ${view.round}`}
+      status=${`마무리 ${count(result.closing)} / 3 · 문서 ${count(result.doc)} / 3`}>
+    ${tabs}
+    <div class="app-split" style="align-items: stretch;">
+      <${Checks} title="대화 마무리" items=${CLOSING} values=${result.closing} />
+      <${Checks} title="문제 정의서" items=${DOC_CHECKS} values=${result.doc} />
+    </div>
+    <${NotePaper}>
+      <div class="title">다음 의뢰에서 고칠 것</div>
+      <div style="margin-top: 4px;">${result.fix}</div>
+      <div class="label app-muted" style="margin-top: 8px;">놓친 영역: ${result.missed_areas.join(' · ') || '없음'}</div>
+    </${NotePaper}>
+  </${GameWindow}>`;
+}
+
+// ---------- 다시 보기 ----------
+/** 대화 줄마다 붙일 표시. 채점 결과에 있는 것만. */
+function marksOf(transcript, result) {
+  const r = result.review;
+  const marks = transcript.map(() => []);
+  transcript.forEach((l, i) => {
+    if (l.who !== 'me') return;
+    result.constraints.forEach((c, ci) => { if (c.opened_turn === l.turn) marks[i].push({ type: 'open', c, ci }); });
+    if (r.turning_point && r.turning_point.turn === l.turn) marks[i].push({ type: 'turn', quote: r.turning_point.quote });
+    if (r.multi_question_turns.includes(l.turn)) marks[i].push({ type: 'multi' });
+    r.jargon.filter((j) => (j.turn === l.turn || j.turn === null) && j.word && l.text.includes(j.word))
+      .forEach((j) => marks[i].push({ type: 'jargon', word: j.word }));
+    r.missed_cues.filter((m) => m.turn === l.turn).forEach((m) => {
+      const next = transcript.findIndex((x, k) => k > i && x.who === 'customer');
+      if (next >= 0) marks[next].push({ type: 'miss', ...m });
+    });
+  });
+  return marks;
+}
+
+const PIN = { open: ['🔓', 'open'], turn: ['➜', 'turn'], miss: ['!', 'miss'], multi: ['2?', 'multi'] };
+
+function underline(text, words) {
+  if (!words.length) return text;
+  const parts = text.split(new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`));
+  return parts.map((p) => (words.includes(p) ? html`<span class="pv-mark">${p}</span>` : p));
+}
+
+function Explain({ m }) {
+  if (m.type === 'open') {
+    return html`<div><div class="title"><span class="pv-pin pv-pin--open">🔓</span> 제약이 드러난 질문</div>
+      <div style="margin-top: 4px;">제약 ${m.ci + 1} · ${m.c.area}: ${firstSentence(m.c.fact)}</div></div>`;
+  }
+  if (m.type === 'miss') {
+    return html`<div><div class="title"><span class="pv-pin pv-pin--miss">!</span> 놓친 단서</div>
+      <div class="pv-line" style="background: var(--ground); margin-top: 6px;">"${m.quote}"</div>
+      <div class="pv-line pv-line--open" style="margin-top: 6px;">이렇게 물었으면 · "${m.better}"</div></div>`;
+  }
+  if (m.type === 'turn') {
+    return html`<div><div class="title"><span class="pv-pin pv-pin--turn">➜</span> 해결책으로 넘어간 발언</div>
+      <div style="margin-top: 4px;">"${m.quote}"</div></div>`;
+  }
+  if (m.type === 'multi') return html`<div class="title"><span class="pv-pin pv-pin--multi">2?</span> 한 발언에 질문 여러 개</div>`;
+  return html`<div class="title"><span class="pv-mark">${m.word}</span> 고객이 못 알아들은 용어</div>`;
+}
+
+const KINDS = [['open', '🔓 제약이 드러난 질문'], ['miss', '! 놓친 단서'], ['turn', '➜ 해결책으로 넘어감'],
+  ['multi', '2? 질문 여러 개'], ['jargon', '밑줄 어려운 말']];
+
+function Replay({ view, result, tabs }) {
+  const t = view.transcript;
+  const marks = marksOf(t, result);
+  const [sel, setSel] = useState(null);
+  const [only, setOnly] = useState(null); // 칩으로 고른 표시 종류
+  const name = shortName(view.customer);
+  const mine = t.filter((l) => l.who === 'me').length;
+  const has = (i, k) => marks[i].some((m) => m.type === k);
+  const count = (k) => marks.filter((ms) => ms.some((m) => m.type === k)).length;
+  // ◀ ▶로 오가는 줄: 칩을 골랐으면 그 종류만
+  const stops = marks.map((ms, i) => i).filter((i) => (only ? has(i, only) : marks[i].length));
+
+  function pick(i) {
+    setSel(i);
+    const el = document.getElementById('replay-' + i);
+    if (el) el.scrollIntoView({ block: 'nearest' });
+  }
+
+  function step(d) {
+    const at = stops.indexOf(sel);
+    const next = at < 0 ? (d > 0 ? stops[0] : stops[stops.length - 1]) : stops[at + d];
+    if (next !== undefined) pick(next);
+  }
+
+  const at = stops.indexOf(sel);
+  return html`<${GameWindow} title=${`🔁 다시 보기 · ${view.round}`} status=${`내 발언 ${mine}`}>
+    ${tabs}
+    ${stops.length === 0 && !only && html`<div class="pv-box">표시할 순간이 없어요.</div>`}
+    <div class="app-actions" style="justify-content: flex-start;">
+      ${KINDS.map(([k, label]) => html`<${PixelButton} kind=${only === k ? 'tag' : 'ghost'} disabled=${!count(k)}
+        onClick=${() => setOnly(only === k ? null : k)}>${label} ${count(k)}</${PixelButton}>`)}
+    </div>
+    <div class="app-split">
+      <div class="pv-box app-main" style="gap: 2px; max-height: min(70vh, 720px); overflow-y: auto;">
+        ${t.map((l, i) => {
+          const ms = marks[i];
+          const kind = ['open', 'turn', 'miss'].find((k) => has(i, k));
+          const pins = ms.filter((m) => PIN[m.type]).map((m) => html` <span class=${`pv-pin pv-pin--${PIN[m.type][1]}`}>${PIN[m.type][0]}</span>`);
+          const words = ms.filter((m) => m.type === 'jargon').map((m) => m.word);
+          const dim = only && !has(i, only);
+          return html`<div id=${'replay-' + i} class=${dim ? 'app-dim' : ''}>
+            <${ReplayLine} who=${html`${l.who === 'me' ? `나 ${l.turn}` : name}${pins}`} kind=${kind}
+              selected=${sel === i} onClick=${ms.length ? () => pick(i) : undefined}>${underline(l.text, words)}</${ReplayLine}></div>`;
+        })}
+      </div>
+      <div class="pv-box app-side">
+        <div class="app-actions" style="justify-content: space-between;">
+          <${PixelButton} kind="ghost" label="이전 표시" disabled=${!stops.length || at === 0} onClick=${() => step(-1)}>◀</${PixelButton}>
+          <span class="label app-muted">${at >= 0 ? `${at + 1} / ${stops.length}` : `표시 ${stops.length}개`}</span>
+          <${PixelButton} kind="ghost" label="다음 표시" disabled=${!stops.length || at === stops.length - 1} onClick=${() => step(1)}>▶</${PixelButton}>
+        </div>
+        ${sel === null
+          ? html`<div class="label app-muted">표시가 붙은 줄을 누르거나 ▶로 첫 표시부터 보세요.</div>`
+          : marks[sel].map((m) => html`<${Explain} m=${m} />`)}
+      </div>
+    </div>
+  </${GameWindow}>`;
+}
+
+// ---------- 첨삭 ----------
+/** 문제 정의서를 칸별로 나눈다. '>' 안내 줄과 빈 줄은 뺀다. */
+function sections(doc) {
+  const out = [];
+  for (const line of doc.split('\n')) {
+    if (line.startsWith('## ')) out.push({ head: line.slice(3), lines: [] });
+    else if (out.length && line.trim() && !line.trim().startsWith('>')) out[out.length - 1].lines.push(line);
+  }
+  return out;
+}
+
+function RedPen({ view, result, tabs }) {
+  const wrong = result.review.doc_misplaced.filter((d) => d.text);
+  const secs = sections(view.doc);
+  const found = new Set();
+  const fixesFor = (line) => wrong.filter((d) => line.includes(d.text)).map((d) => { found.add(d); return d; });
+  const fixLine = (d) => (d.should && d.should !== d.now ? `✎ → ${d.should} 칸으로. ${d.why}` : `✎ ${d.why}`);
+
+  const body = secs.map((s) => html`<div>
+    <b>${s.head}</b>
+    ${s.lines.length === 0 && html`<div class="label app-muted">(비어 있음)</div>`}
+    ${s.lines.map((line) => {
+      const ds = fixesFor(line);
+      return html`<div>${underline(line, ds.map((d) => d.text))}
+        ${ds.map((d) => html`<span class="pv-paper__fix">${fixLine(d)}</span>`)}</div>`;
+    })}
+  </div>`);
+  const lost = wrong.filter((d) => !found.has(d));
+
+  return html`<${GameWindow} title=${`🖍 첨삭 · 칸이 틀린 문장 ${wrong.length}개`} status="문제 정의서">
+    ${tabs}
+    ${wrong.length === 0 && html`<div class="pv-box">칸을 모두 맞게 썼어요.</div>`}
+    <${NotePaper} style="display: flex; flex-direction: column; gap: 8px;">${body}</${NotePaper}>
+    ${lost.length > 0 && html`<div class="pv-box">
+      <div class="label app-muted">글에서 찾지 못한 문장</div>
+      ${lost.map((d) => html`<div>"${d.text}" · ${d.now} <span class="pv-paper__fix" style="display: inline;">${fixLine(d)}</span></div>`)}
+    </div>`}
+  </${GameWindow}>`;
+}

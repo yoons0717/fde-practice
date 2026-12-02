@@ -1,0 +1,121 @@
+// 마을 지도(시작 화면). 주차별 구역 넷에 주제 집을 놓고, 집을 누르면 오른쪽에 주제 카드가 나온다.
+import { html, useState, useEffect, useRef } from './preact-htm.js';
+import { api, enc, go, GameWindow, PixelButton, Stamp, NotePaper } from './parts.js';
+
+const SPRITE = 'ds/sprites/';
+// 구역 안에서 집을 놓는 자리 (구역 왼쪽 위 기준 %, 집 왼쪽 위)
+const SLOTS = [[8, 16], [40, 34], [66, 8], [14, 60]];
+const AREAS = { 1: [0, 0], 2: [50, 0], 3: [0, 50], 4: [50, 50] };
+const TREES = [[2, 2], [44, 40], [92, 56], [50, 88], [4, 86]];
+const HOUSE = { visited: ['house-visited', '다녀온 곳'], open: ['house-open', '이번 주'], locked: ['house-locked', '다른 주'] };
+const POT = { bloom: ['pot-bloom', '꽃 핀 화분: 통과'], sprout: ['pot-sprout', '새싹 화분: 미달'], empty: ['pot-empty', '빈 화분: 아직 안 함'] };
+
+/** 주제 상태(todo/making/doing/graded/done)에 따른 버튼 */
+function TopicButtons({ t, make }) {
+  const result = html`<${PixelButton} kind="ghost" onClick=${() => go(t.round, 'reveal')}>결과 보기</${PixelButton}>`;
+  if (t.state === 'making') return html`<${PixelButton} busy>봉인 만드는 중…</${PixelButton}>`;
+  if (t.state === 'todo') return html`<${PixelButton} onClick=${() => make(t.name)}>의뢰 받기</${PixelButton}>`;
+  if (t.state === 'doing') return html`<${PixelButton} onClick=${() => go(t.round, 'resume')}>이어 하기</${PixelButton}>`;
+  if (t.state === 'graded') return html`<${PixelButton} onClick=${() => make(t.name)}>↻ 재도전</${PixelButton}>${result}`;
+  return result;
+}
+
+function TopicCard({ t, last, make }) {
+  const [request, setRequest] = useState('');
+  useEffect(() => {
+    setRequest('');
+    if (t.round) api('GET', `rounds/${enc(t.round)}`).then((v) => setRequest(v.request)).catch(() => {});
+  }, [t.name, t.round]);
+  const state = { doing: ['진행 중', '0.5'], graded: ['채점 끝', '1'], done: ['모두 끝', '1'] }[t.state];
+  return html`<div class="pv-box" style="padding-top: 16px;">
+    <span class="pv-tag">${t.name}</span>
+    <div class="app-actions" style="justify-content: space-between; margin-top: 4px;">
+      <span>${t.customer} · ${t.topic}</span>${state && html`<${Stamp} value=${state[1]} text=${state[0]} />`}
+    </div>
+    ${request && html`<div>"${request}"</div>`}
+    <div class="label app-muted">${last ? `지난 의뢰: 제약 ${last['제약']} · 진짜 문제 ${last['진짜']}` : '아직 다녀오지 않았어요.'}</div>
+    <div class="app-actions" style="justify-content: flex-start; margin-top: 8px;">
+      <${TopicButtons} t=${t} make=${make} />
+    </div>
+    ${t.state === 'making' && html`<div class="label app-muted">1분 안팎 걸려요. 다 되면 "이어 하기"로 바뀌어요. 그 사이 다른 곳에 가도 돼요.</div>`}
+  </div>`;
+}
+
+export function VillageMap() {
+  const [data, setData] = useState(null);
+  const [sel, setSel] = useState(null);
+  const alive = useRef(true);
+  useEffect(() => () => { alive.current = false; }, []);
+
+  // 봉인은 서버가 1분 안팎 걸려 만든다. 마을을 떠나도 서버는 계속 만들고, 주제 목록이 "만드는 중"을 알려 준다.
+  // 그래서 끝나도 화면을 옮기지 않고 목록만 다시 받는다.
+  function refresh() {
+    api('GET', 'topics').then((topics) => alive.current && setData((d) => ({ ...d, topics }))).catch(() => {});
+  }
+
+  function make(name) {
+    setData((d) => ({ ...d, topics: d.topics.map((x) => (x.name === name ? { ...x, state: 'making' } : x)) }));
+    api('POST', 'rounds', { name }).catch(() => {}).finally(() => alive.current && refresh());
+  }
+
+  const makingNow = data && data.topics.some((x) => x.state === 'making');
+  useEffect(() => {
+    if (!makingNow) return;
+    const timer = setInterval(refresh, 3000); // 다른 탭이나 새로고침 전에 누른 것도 끝나면 바뀌게
+    return () => clearInterval(timer);
+  }, [makingNow]);
+
+  useEffect(() => {
+    Promise.all([api('GET', 'topics'), api('GET', 'week'), api('GET', 'dex')])
+      .then(([topics, week, dex]) => {
+        setData({ topics, week, dex });
+        const here = topics.find((t) => t.state === 'doing') || topics.find((t) => week.houses[t.name] === 'open') || topics[0];
+        setSel(here && here.name);
+      }).catch(() => {});
+  }, []);
+
+  const bar = html`<a class="app-home" href="#dex">📖 도감</a>`;
+  if (!data) return html`<${GameWindow} title="🗓 마을" status=${bar} home=${false} />`;
+  const { topics, week, dex } = data;
+  const left = week.pots.filter((p) => p.state === 'empty').length;
+  const t = topics.find((x) => x.name === sel);
+  const last = (name) => (dex.topics.find((d) => d.name === name) || {}).last;
+  const byWeek = (w) => topics.filter((x) => x.week === w);
+
+  return html`<${GameWindow} title=${`🗓 ${week.week}주차 · 이번 주 의뢰 ${left}개 남음`} status=${bar} home=${false}>
+    <div class="app-split">
+      <div class="app-main">
+        <div class="app-map" role="group" aria-label="마을 지도">
+          ${Object.entries(AREAS).map(([w, [x, y]]) => html`<div class=${'app-map__area' + (w === week.week ? ' app-map__area--now' : '')}
+              style=${`left: ${x}%; top: ${y}%;`}>
+            <span class="pv-tag app-map__label">${w}주차</span>
+            ${byWeek(w).slice(0, SLOTS.length).map((h, i) => {
+              const [img, what] = HOUSE[week.houses[h.name]] || HOUSE.locked;
+              return html`<button type="button" class=${'app-map__house' + (sel === h.name ? ' app-map__house--sel' : '')}
+                  style=${`left: ${SLOTS[i][0]}%; top: ${SLOTS[i][1]}%;`} aria-pressed=${sel === h.name}
+                  aria-label=${`${h.name} (${what})`} onClick=${() => setSel(h.name)}>
+                ${week.houses[h.name] === 'visited' && html`<img class="app-sprite app-map__flag" src=${SPRITE + 'flag.svg'} alt="" width="16" height="24" />`}
+                <img class="app-sprite" src=${SPRITE + img + '.svg'} alt="" width="60" height="42" />
+                <span class="caption app-map__name">${h.name}</span>
+              </button>`;
+            })}
+            ${w === week.week && html`<img class="app-sprite app-map__cat" src=${SPRITE + 'cat-customer.svg'} alt="지금 주차" width="48" height="48" />`}
+          </div>`)}
+          ${TREES.map(([x, y]) => html`<img class="app-sprite app-map__tree" src=${SPRITE + 'tree.svg'} alt="" width="32" height="28"
+            style=${`left: ${x}%; top: ${y}%;`} />`)}
+        </div>
+      </div>
+      <div class="app-side">
+        ${t && html`<${TopicCard} key=${t.name} t=${t} last=${last(t.name)} make=${make} />`}
+        <${NotePaper}>
+          <div class="title">📌 ${week.week}주차 화분</div>
+          <div class="label">새 의뢰 셋 중 꽃 두 송이(제약 2점 이상 + 진짜 문제 ○)면 다음 주로</div>
+          <div class="pv-pots" style="margin-top: 6px;">
+            ${week.pots.map((p) => html`<span class=${'pv-pot' + (p.state === 'empty' ? ' pv-pot--empty' : '')}>
+              <img src=${SPRITE + POT[p.state][0] + '.svg'} alt=${POT[p.state][1]} />${p.name || '남음'}</span>`)}
+          </div>
+        </${NotePaper}>
+      </div>
+    </div>
+  </${GameWindow}>`;
+}

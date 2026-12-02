@@ -1,0 +1,105 @@
+/* 화면 배치. 부품 모양은 ds/bundle.css의 pv- 클래스, 값은 ds/tokens.css의 변수만 쓴다. */
+body { margin: 0; background: var(--card); }
+.app { padding: var(--space-5) var(--space-4); }
+.app-window { max-width: 1100px; margin: 0 auto; }
+.app-bar-left, .app-bar-right { display: flex; gap: var(--space-3); align-items: center; min-width: 0; }
+.app-home { color: var(--ink); text-decoration: none; white-space: nowrap; }
+.app-home:hover { text-decoration: underline; }
+
+/* 두 칸: 주 내용 : 보조 = 1.4 : 1. 720px보다 좁으면 한 칸 */
+.app-split { display: flex; gap: var(--space-3); align-items: flex-start; }
+.app-main { flex: 1.4 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.app-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+@media (max-width: 720px) { .app-split { flex-direction: column; align-items: stretch; } }
+
+.app-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: var(--border-thin) dotted var(--bar); flex-wrap: wrap; }
+.app-row:last-child { border-bottom: 0; }
+.app-muted { color: var(--muted); }
+.app-tabs { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.app-actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; align-items: center; }
+
+/* 오류 알림: 화면 맨 위 한 줄 */
+.app-notice { position: sticky; top: 0; z-index: 10; display: flex; gap: var(--space-2); align-items: center; justify-content: space-between;
+  background: var(--fail-bg); color: var(--fail); border: var(--border-card) solid var(--fail); border-radius: var(--radius-card);
+  padding: var(--space-2) var(--space-3); margin: 0 auto var(--space-3); max-width: 1100px; box-sizing: border-box; }
+.app-notice button { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; }
+
+/* 글상자: 쓰는 만큼 늘어나다가 화면 높이를 넘으면 안에서 스크롤 */
+.app-text { display: block; width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--card);
+  border: var(--border-card) solid var(--line); border-radius: var(--radius-card); padding: var(--space-3);
+  resize: vertical; min-height: 240px; max-height: calc(100vh - 220px); overflow-y: auto; }
+.app-text--paper { background: var(--paper); }
+textarea.app-text:read-only { background: var(--ground); }
+.app-input { flex: 1; min-width: 0; font: inherit; color: var(--ink); background: var(--card); border: var(--border-card) solid var(--line);
+  border-radius: var(--radius-button); padding: var(--space-2) var(--space-3); resize: none; max-height: 160px; }
+.pv-btn:disabled { opacity: .6; cursor: default; }
+.app-sr { position: absolute; left: -9999px; }
+
+/* 대화 목록: 이 칸만 따로 스크롤 */
+.app-chat { position: relative; }
+.app-chat__list { height: min(60vh, 560px); overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-3); }
+.app-bubble { max-width: 85%; border: var(--border-thin) solid var(--line); border-radius: var(--radius-card); padding: var(--space-2) var(--space-3); white-space: pre-wrap; }
+.app-bubble--me { align-self: flex-end; background: var(--paper); }
+.app-bubble-wrap { align-self: flex-start; max-width: 85%; display: flex; flex-direction: column; gap: var(--space-1); align-items: flex-start; }
+.app-bubble-wrap .app-bubble { max-width: 100%; background: var(--card); }
+.app-chat__new { position: absolute; bottom: var(--space-3); left: 50%; transform: translateX(-50%); }
+
+/* 접는 보조 칸 */
+.app-fold > summary { cursor: pointer; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; color: var(--muted); }
+.app-fold__body { max-height: min(60vh, 560px); overflow-y: auto; margin-top: var(--space-2); white-space: pre-wrap; }
+
+/* 더 보기: 처음엔 세 줄 */
+.app-more { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; }
+.app-more--open { display: block; }
+.app-more-btn { font: inherit; font-family: var(--font-pixel); font-size: 11px; background: none; border: 0; padding: 0; color: var(--line); cursor: pointer; text-decoration: underline; }
+
+.app-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+@media (max-width: 720px) { .app-cards { grid-template-columns: minmax(0, 1fr); } }
+.app-card-btn { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.app-toc { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.app-toc button { font: inherit; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; background: var(--bar); border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 0 var(--space-2); cursor: pointer; color: var(--ink); }
+.app-sprite { image-rendering: pixelated; }
+
+/* 마을 지도: 창 폭에 맞춰 줄어든다. 구역 넷 = 주차 넷 */
+.app-map { position: relative; width: 100%; aspect-ratio: 4 / 3; border: var(--border-card) solid var(--line); border-radius: var(--radius-card);
+  overflow: hidden; background: var(--grass); box-sizing: border-box; }
+.app-map__area { position: absolute; width: 50%; height: 50%; box-sizing: border-box; border: var(--border-window) solid var(--paper-rule); }
+.app-map__area--now { background: var(--pass-bg); }
+.app-map__label { position: absolute; left: var(--space-2); bottom: var(--space-2); z-index: 1; }
+.app-map__house { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 0; padding: 2px;
+  background: none; border: var(--border-thin) solid transparent; border-radius: var(--radius-tag); cursor: pointer; color: var(--ink); z-index: 2; }
+.app-map__house:hover, .app-map__house--sel { border-color: var(--line); background: var(--card); }
+.app-map__house:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.app-map__flag { position: absolute; top: -20px; right: 2px; }
+.app-map__name { white-space: nowrap; background: var(--card); border-radius: var(--radius-pin); padding: 0 var(--space-1); }
+.app-map__cat { position: absolute; right: 8%; bottom: 10%; z-index: 1; }
+.app-map__tree { position: absolute; pointer-events: none; }
+
+/* 공책 글상자: 뒤에 그린 글이 보이고, 위 글상자는 커서와 입력만 맡는다 */
+.app-note { position: relative; }
+.app-note .app-text { scrollbar-gutter: stable; } /* 스크롤 막대가 생겨도 두 겹의 줄바꿈이 같게 */
+.app-note__back { position: absolute; inset: 0; min-height: 0; max-height: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; resize: none; }
+.app-note__hint { color: var(--pencil); }
+.app-note .app-text:not(.app-note__back) { position: relative; background: transparent; color: transparent; caret-color: var(--ink); }
+
+/* 도감 */
+.app-dex { display: flex; flex-wrap: wrap; gap: var(--space-3); }
+.app-dex__tile { width: 92px; height: 92px; box-sizing: border-box; padding: var(--space-2); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px; text-align: center; }
+.app-dex__tile--empty { background: var(--bar); border-style: dashed; }
+.app-bars { display: grid; grid-template-columns: 88px minmax(0, 1fr) 40px; gap: var(--space-2); align-items: center; margin-top: var(--space-2); }
+.app-bar { height: 12px; background: var(--card); border: var(--border-thin) solid var(--line); border-radius: var(--radius-pin); overflow: hidden; }
+.app-bar > span { display: block; height: 100%; }
+.app-table { width: 100%; border-collapse: collapse; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; }
+.app-table th { text-align: left; }
+.app-table th, .app-table td { padding: var(--space-1); border-bottom: var(--border-thin) dotted var(--bar); white-space: nowrap; }
+
+.app-dim { opacity: .4; }
+
+/* 키보드로 움직일 때 어디에 있는지 보이게 */
+.app-card-btn:focus-visible, .app-toc button:focus-visible, [role="tab"]:focus-visible, .app-home:focus-visible, .app-more-btn:focus-visible {
+  outline: 3px solid var(--ink); outline-offset: 2px; }
+/* 봉인 카드 뒤집기. 움직임 줄이기를 켜면 바로 보인다 */
+.app-flip { animation: app-flip .36s steps(3); }
+@keyframes app-flip { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .app-flip { animation: none; } }

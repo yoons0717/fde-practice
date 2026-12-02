@@ -1,0 +1,100 @@
+// 화면 전환과 연습 화면(시작, 가설, 인터뷰, 문제 정의서, 채점 중). 결과 화면 네 개는 results.js.
+import { html, render, useState, useEffect } from './preact-htm.js';
+import { api, enc, go, notify, Notice, GameWindow, PixelButton, NoteText, useAutosave } from './parts.js';
+import { Talk } from './talk.js';
+import { Doc, Grading } from './grading.js';
+import { Results } from './results.js';
+import { VillageMap } from './map.js';
+import { Dex } from './dex.js';
+import { Letter } from './letter.js';
+
+// 주소: #의뢰이름/화면. 비면 시작.
+function parseHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h === 'dex') return { screen: 'dex' };
+  const i = h.lastIndexOf('/');
+  if (i < 1) return { screen: 'start' };
+  return { round: h.slice(0, i), screen: h.slice(i + 1) };
+}
+
+const RESULT_SCREENS = ['reveal', 'report', 'replay', 'redpen'];
+const EDIT_SCREENS = ['letter', 'hyp', 'talk', 'doc'];
+
+/** 채점 상태에 맞지 않는 화면이면 맞는 화면 이름을 돌려준다. 'resume'은 마을의 "이어 하기". */
+function rightScreen(view, screen) {
+  if (view.state === 'graded' && !RESULT_SCREENS.includes(screen)) return 'reveal';
+  if (view.state === 'grading' && screen !== 'grading') return 'grading';
+  if (screen === 'resume') return view.transcript.length ? 'talk' : view.hyp_empty ? 'letter' : 'hyp';
+  if (view.state === 'open' && RESULT_SCREENS.includes(screen)) return view.transcript.length ? 'talk' : 'hyp';
+  if (![...EDIT_SCREENS, 'grading', ...RESULT_SCREENS].includes(screen)) return 'hyp';
+  if (screen === 'letter' && !view.hyp_empty) return 'hyp'; // 가설을 이미 쓴 의뢰는 편지를 건너뛴다
+  return screen;
+}
+
+function App() {
+  const [route, setRoute] = useState(parseHash());
+  useEffect(() => {
+    const onHash = () => { notify(''); setRoute(parseHash()); scrollTo(0, 0); };
+    addEventListener('hashchange', onHash);
+    return () => removeEventListener('hashchange', onHash);
+  }, []);
+  return html`<div class="app"><${Notice} />
+    ${route.screen === 'start' ? html`<${VillageMap} />`
+      : route.screen === 'dex' ? html`<${Dex} />`
+      : html`<${RoundScreen} key=${route.round + '/' + route.screen} round=${route.round} screen=${route.screen} />`}
+  </div>`;
+}
+
+/** 의뢰 정보를 불러와서 화면을 고른다. 화면이 바뀔 때마다 새로 불러온다(채점 상태가 바뀌었을 수 있다). */
+function RoundScreen({ round, screen }) {
+  const [view, setView] = useState(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    api('GET', `rounds/${enc(round)}`).then((v) => {
+      const right = rightScreen(v, screen);
+      if (right !== screen) go(round, right, true);
+      else setView(v);
+    }).catch(() => setFailed(true)); // 이유는 알림 줄에 나온다
+  }, []);
+  if (failed) return html`<${GameWindow} title="이 의뢰를 열 수 없어요" />`;
+  if (!view) return html`<${GameWindow} title="불러오는 중…" />`;
+  if (screen === 'letter') return html`<${Letter} view=${view} />`;
+  if (screen === 'hyp') return html`<${Hyp} view=${view} />`;
+  if (screen === 'talk') return html`<${Talk} view=${view} />`;
+  if (screen === 'doc') return html`<${Doc} view=${view} />`;
+  if (screen === 'grading') return html`<${Grading} view=${view} />`;
+  return html`<${Results} view=${view} screen=${screen} />`;
+}
+
+// ---------- 가설 ----------
+function Hyp({ view }) {
+  const s = useAutosave(view.round, 'hypothesis', view.hypothesis);
+  const [busy, setBusy] = useState(false);
+
+  async function meet() {
+    setBusy(true);
+    try {
+      await s.save();
+      go(view.round, 'talk');
+    } catch {
+      setBusy(false);
+    }
+  }
+
+  return html`<${GameWindow} title=${`📓 수첩 · ${view.round}`} status=${s.status || '인터뷰 전 · 준비 시간 자유'}>
+    <div class="app-split">
+      <div class="app-main">
+        <div class="pv-tabs"><span aria-selected="true">가설</span></div>
+        <div style="margin-top: -12px;"><${NoteText} id="hyp" label="가설 (파일 내용 그대로)" value=${s.text} onInput=${s.change} /></div>
+      </div>
+      <div class="app-side">
+        <div class="pv-box">
+          <div class="label app-muted">의뢰</div>${view.customer} · "${view.request}"
+        </div>
+        <${PixelButton} busy=${busy} onClick=${meet}>만나러 가기 →</${PixelButton}>
+      </div>
+    </div>
+  </${GameWindow}>`;
+}
+
+render(html`<${App} />`, document.getElementById('app'));

@@ -1,0 +1,25 @@
+/* 파스텔 마을 — generated from tokens.json */
+:root, [data-theme="light"] {
+  --ink: #3d5566; --line: #5d7f9a; --muted: #55697a; --pencil: #7a6533;
+  --ground: #e6f6f2; --bar: #bfe3dc; --card: #ffffff; --paper: #fff8e7; --paper-rule: #f1e2c0;
+  --button: #ffbccb; --tag: #ffd57a; --pink: #ff9fb5; --card-back: #a9dbe6; --lilac: #d9c8f0;
+  --pass: #337a4d; --pass-bg: #e4f5e1; --partial: #8a6208; --partial-bg: #fff3d1; --fail: #b03a58; --fail-bg: #ffe6ed;
+  --sky: #bfe6f5; --grass: #a8dca0; --wood: #c98f5e;
+}
+:root {
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 28px;
+  --radius-pin: 5px; --radius-tag: 8px; --radius-button: 10px; --radius-card: 12px; --radius-window: 16px; --radius-round: 999px;
+  --border-thin: 2px; --border-card: 3px; --border-window: 4px;
+  --font-pixel: "Galmuri11", "Galmuri14", monospace;
+  --font-pixel-body: "Galmuri14", "Galmuri11", monospace;
+  --font-pixel-small: "Galmuri9", "Galmuri11", monospace;
+}
+.display { font-family: var(--font-pixel); font-size: 33px; line-height: 40px; font-weight: 700; }
+.title { font-family: var(--font-pixel); font-size: 22px; line-height: 30px; font-weight: 700; }
+.label { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; font-weight: 400; }
+.body { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; font-weight: 400; }
+.caption { font-family: var(--font-pixel-small); font-size: 9px; line-height: 14px; font-weight: 400; }
+@font-face { font-family: "Galmuri11"; src: url("fonts/Galmuri11.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Galmuri11"; src: url("fonts/Galmuri11-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Galmuri14"; src: url("fonts/Galmuri14.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Galmuri9"; src: url("fonts/Galmuri9.woff2") format("woff2"); font-weight: 400; font-display: swap; }
