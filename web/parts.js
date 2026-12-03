@@ -117,13 +117,19 @@ export function useAutosave(round, kind, initial) {
 const SCENE = [['tree', 32, 28], ['house-visited', 60, 42], ['tree', 32, 28], ['house-open', 60, 42], ['tree', 32, 28],
   ['house-locked', 60, 42], ['tree', 32, 28], ['house-locked', 60, 42], ['tree', 32, 28]];
 
-/** 창. status는 상태 꼬리표로(링크와 구분). home=false면 마을 링크, dex=false면 도감 링크를 뺀다(그 화면 자신).
- *  scene=false면 바닥 풍경 띠를 뺀다(인터뷰·문제 정의서처럼 칸을 꽉 쓰는 화면). */
-export function GameWindow({ title, status, home = true, dex = true, scene = true, children }) {
-  return html`<div class="pv-window app-window">
+const MENU = [['map', '#', '⌂ 마을'], ['dex', '#dex', '📖 도감']];
+
+/** 창과 그 위의 메뉴 탭(마을, 도감). here는 지금 있는 곳('map' | 'dex')이라 탭 색이 다르다.
+ *  status는 제목 띠의 상태 꼬리표. scene=false면 바닥 풍경 띠를 뺀다(인터뷰·문제 정의서처럼 칸을 꽉 쓰는 화면). */
+export function GameWindow({ title, status, here, scene = true, children }) {
+  return html`<nav class="app-menu" aria-label="메뉴">
+    ${MENU.map(([key, href, label]) => html`<a href=${href} class=${here === key ? 'app-menu--here' : ''}
+      aria-current=${here === key ? 'page' : undefined}>${label}</a>`)}
+  </nav>
+  <div class="pv-window app-window">
     <div class="pv-window__bar">
       <span class="app-bar-left">${title}</span>
-      <span class="app-bar-right">${status && html`<span class="app-chip">${status}</span>`}${dex && html`<a class="app-home" href="#dex">📖 도감</a>`}${home && html`<a class="app-home" href="#">⌂ 마을</a>`}</span>
+      ${status && html`<span class="app-bar-right"><span class="app-chip">${status}</span></span>`}
     </div>
     <div class="pv-window__body">${children}</div>
     ${scene && html`<div class="app-scene" aria-hidden="true">

@@ -10,14 +10,14 @@ export function Dex() {
   useEffect(() => {
     Promise.all([api('GET', 'dex'), api('GET', 'week')]).then(([dex, week]) => setData({ dex, week })).catch(() => {});
   }, []);
-  if (!data) return html`<${GameWindow} title="📖 도감" dex=${false} />`;
+  if (!data) return html`<${GameWindow} title="📖 도감" here="dex" />`;
   const { dex, week } = data;
   const met = dex.topics.filter((t) => t.last);
   const blooms = week.pots.filter((p) => p.state === 'bloom').length;
   const n = dex.rows.length;
   const picked = dex.topics.find((t) => t.name === sel);
 
-  return html`<${GameWindow} title=${`📖 다녀온 곳 ${met.length} / ${dex.topics.length}`} status=${`${week.week}주차 · 화분 ${blooms}송이`} dex=${false}>
+  return html`<${GameWindow} title=${`📖 다녀온 곳 ${met.length} / ${dex.topics.length}`} status=${`${week.week}주차 · 화분 ${blooms}송이`} here="dex">
     <div class="app-dex">
       ${dex.topics.map((t) => t.last
         ? html`<button type="button" class=${'pv-box app-dex__tile app-card-btn' + (sel === t.name ? ' pv-seal--selected' : '')}

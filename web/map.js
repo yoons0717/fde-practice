@@ -110,7 +110,7 @@ export function VillageMap() {
       }).catch(() => {});
   }, []);
 
-  if (!data) return html`<${GameWindow} title="🗓 마을" home=${false} />`;
+  if (!data) return html`<${GameWindow} title="🗓 마을" here="map" />`;
   const { topics, week, dex } = data;
   const left = week.pots.filter((p) => p.state === 'empty').length;
   const t = topics.find((x) => x.name === sel);
@@ -118,7 +118,7 @@ export function VillageMap() {
   const byWeek = (w) => topics.filter((x) => x.week === w);
   const customerOf = (name) => (topics.find((x) => x.name === name) || {}).customer || name; // 화분 이름도 집 이름과 같게
 
-  return html`<${GameWindow} title=${`🗓 ${week.week}주차`} status=${`이번 주 의뢰 ${left}개 남음`} home=${false}>
+  return html`<${GameWindow} title=${`🗓 ${week.week}주차`} status=${`이번 주 의뢰 ${left}개 남음`} here="map">
     <div class="app-split">
       <div class="app-main">
         <div class="app-map" role="group" aria-label="마을 지도">

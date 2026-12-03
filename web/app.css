@@ -7,8 +7,6 @@ body { margin: 0; background: var(--sky); }
 .pv-window__bar { flex-wrap: wrap; }
 .app-bar-left, .app-bar-right { display: flex; gap: var(--space-3); align-items: center; min-width: 0; }
 .app-bar-right { flex-wrap: wrap; justify-content: flex-end; }
-.app-home { color: var(--ink); text-decoration: none; white-space: nowrap; }
-.app-home:hover { text-decoration: underline; }
 
 /* 두 칸: 주 내용 : 보조 = 1.4 : 1. 720px보다 좁으면 한 칸 */
 .app-split { display: flex; gap: var(--space-3); align-items: flex-start; }
@@ -105,7 +103,7 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-dim { opacity: .4; }
 
 /* 키보드로 움직일 때 어디에 있는지 보이게 */
-.app-card-btn:focus-visible, .app-toc button:focus-visible, [role="tab"]:focus-visible, .app-home:focus-visible, .app-more-btn:focus-visible {
+.app-card-btn:focus-visible, .app-toc button:focus-visible, [role="tab"]:focus-visible, .app-more-btn:focus-visible {
   outline: 3px solid var(--ink); outline-offset: 2px; }
 /* 봉인 카드 뒤집기. 움직임 줄이기를 켜면 바로 보인다 */
 .app-flip { animation: app-flip .36s steps(3); }
@@ -183,3 +181,12 @@ textarea.app-text:read-only { background: var(--ground); }
   .app-hero img { width: 96px; height: 96px; } /* 고양이 12×12 칸 ×8 */
   .app-scene img:nth-child(n+6) { display: none; } /* 좁은 띠엔 다섯 개만 */
 }
+
+/* 메뉴(시안 B): 창 오른쪽 위에 붙은 폴더 탭. 지금 있는 곳은 민트색 */
+.app-menu { display: flex; justify-content: flex-end; gap: 6px; width: 100%; max-width: 1100px; margin: 0 auto calc(-1 * var(--border-window));
+  padding-right: var(--space-5); box-sizing: border-box; position: relative; z-index: 2; }
+.app-menu a { font-family: var(--font-pixel-body); font-size: 14px; line-height: 20px; background: var(--tag); color: var(--ink); text-decoration: none;
+  border: var(--border-window) solid var(--line); border-bottom: 0; border-radius: var(--radius-button) var(--radius-button) 0 0; padding: 6px 16px; }
+.app-menu a:hover { text-decoration: underline; }
+.app-menu a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.app-menu a.app-menu--here { background: var(--bar); }
