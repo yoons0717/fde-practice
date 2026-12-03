@@ -1,6 +1,6 @@
 // 인터뷰 화면: 왼쪽 대화, 오른쪽 문제 정의서(들으면서 적는다).
 import { html, useState, useEffect, useRef } from './preact-htm.js';
-import { api, enc, go, notify, GameWindow, PixelButton, NotePaper, AutoText, ChatList, useAutosave } from './parts.js';
+import { api, enc, go, notify, GameWindow, PixelButton, NotePaper, AutoText, NoteText, ChatList, useAutosave } from './parts.js';
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -116,21 +116,20 @@ export function Talk({ view }) {
       <div>놓친 영역: ${view.prev.missed || '없음'}</div>
       <div>고칠 것: ${view.prev.fix || '없음'}</div>
     </${NotePaper}>`}
-    ${view.hyp_empty && html`<div class="label app-muted">가설이 아직 비어 있어요. 그래도 시작할 수 있어요.</div>`}
+    ${view.hyp_empty && html`<div class="app-hint">가설이 아직 비어 있어요. 그래도 시작할 수 있어요.</div>`}
     <div class="app-split">
       <div class="app-main">
-        <div class="app-actions" style="justify-content: flex-start;">
-          <img class="app-sprite" src="ds/sprites/cat-customer.svg" alt="" width="48" height="48" />
-          <span class="pv-tag">${name}</span>
-        </div>
-        <${ChatList} lines=${shown} name=${name} waiting=${!!sending} />
+        <${ChatList} lines=${shown} name=${name} waiting=${!!sending} head=${html`
+          <img class="app-sprite" src="ds/sprites/cat-customer.svg" alt="" width="40" height="40" />
+          <span class="pv-tag">${name}</span>`} />
         <div class="app-actions" style="flex-wrap: wrap;">
           <label for="ask" class="app-sr">고객에게 할 말</label>
           <textarea id="ask" ref=${input} rows="1" class="app-input" value=${draft} disabled=${!!sending}
-            placeholder="고객에게 할 말 (엔터 = 보내기)" title="엔터 = 보내기, Shift+엔터 = 줄바꿈"
+            placeholder="고객에게 할 말" title="엔터 = 보내기, Shift+엔터 = 줄바꿈"
             onInput=${(e) => { setDraft(e.target.value); grow(e.target); }} onKeyDown=${onKey}></textarea>
           <${Mic} disabled=${!!sending} onText=${(t) => setDraft((d) => (d ? d + ' ' : '') + t)} />
           <${PixelButton} kind="tag" busy=${!!sending} disabled=${!draft.trim()} onClick=${send}>보내기</${PixelButton}>
+          <div class="label app-muted" style="flex-basis: 100%;">엔터 = 보내기 · Shift+엔터 = 줄바꿈</div>
         </div>
       </div>
       <div class="app-side">
@@ -142,7 +141,7 @@ export function Talk({ view }) {
         </div>
         <div style="margin-top: -12px;">
           ${tab === 'doc'
-            ? html`<${AutoText} label="문제 정의서" value=${doc.text} onInput=${doc.change} paper />`
+            ? html`<${NoteText} label="문제 정의서" value=${doc.text} onInput=${doc.change} />`
             : html`<${AutoText} label="내 가설 (읽기만)" value=${view.hypothesis} readOnly />`}
         </div>
         <div class="app-actions" style="justify-content: space-between;">

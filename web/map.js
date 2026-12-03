@@ -6,7 +6,7 @@ const SPRITE = 'ds/sprites/';
 // 구역 안에서 집을 놓는 자리 (구역 왼쪽 위 기준 %, 집 왼쪽 위)
 const SLOTS = [[8, 16], [40, 34], [66, 8], [14, 60]];
 const AREAS = { 1: [0, 0], 2: [50, 0], 3: [0, 50], 4: [50, 50] };
-const TREES = [[2, 2], [44, 40], [92, 56], [50, 88], [4, 86]];
+const TREES = [[2, 2], [30, 42], [92, 56], [64, 90], [24, 90]]; // 고양이·주차 표와 겹치지 않는 자리
 const HOUSE = { visited: ['house-visited', '다녀온 곳'], open: ['house-open', '이번 주'], locked: ['house-locked', '다른 주'] };
 // 진행 중인 의뢰: 이어서 갈 화면 → [버튼 글, 지금 어디까지 했는지]
 const RESUME = {
@@ -110,19 +110,19 @@ export function VillageMap() {
       }).catch(() => {});
   }, []);
 
-  const bar = html`<a class="app-home" href="#dex">📖 도감</a>`;
-  if (!data) return html`<${GameWindow} title="🗓 마을" status=${bar} home=${false} />`;
+  if (!data) return html`<${GameWindow} title="🗓 마을" home=${false} />`;
   const { topics, week, dex } = data;
   const left = week.pots.filter((p) => p.state === 'empty').length;
   const t = topics.find((x) => x.name === sel);
   const last = (name) => (dex.topics.find((d) => d.name === name) || {}).last;
   const byWeek = (w) => topics.filter((x) => x.week === w);
 
-  return html`<${GameWindow} title=${`🗓 ${week.week}주차 · 이번 주 의뢰 ${left}개 남음`} status=${bar} home=${false}>
+  return html`<${GameWindow} title=${`🗓 ${week.week}주차`} status=${`이번 주 의뢰 ${left}개 남음`} home=${false}>
     <div class="app-split">
       <div class="app-main">
         <div class="app-map" role="group" aria-label="마을 지도">
-          ${Object.entries(AREAS).map(([w, [x, y]]) => html`<div class=${'app-map__area' + (w === week.week ? ' app-map__area--now' : '')}
+          ${Object.entries(AREAS).map(([w, [x, y]]) => html`<div class=${'app-map__area' + (w === week.week ? ' app-map__area--now'
+              : Number(w) > Number(week.week) ? ' app-map__area--later' : '')}
               style=${`left: ${x}%; top: ${y}%;`}>
             <span class="pv-tag app-map__label">${w}주차</span>
             ${byWeek(w).slice(0, SLOTS.length).map((h, i) => {

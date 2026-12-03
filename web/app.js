@@ -1,6 +1,6 @@
 // 화면 전환과 연습 화면(시작, 가설, 인터뷰, 문제 정의서, 채점 중). 결과 화면 네 개는 results.js.
 import { html, render, useState, useEffect } from './preact-htm.js';
-import { api, enc, go, notify, Notice, GameWindow, PixelButton, NoteText, useAutosave, resumeScreen, roundLabel } from './parts.js';
+import { api, enc, go, notify, Notice, GameWindow, PixelButton, NotePaper, NoteText, useAutosave, resumeScreen, roundLabel } from './parts.js';
 import { Talk } from './talk.js';
 import { Doc, Grading } from './grading.js';
 import { Results } from './results.js';
@@ -67,6 +67,9 @@ function RoundScreen({ round, screen }) {
 }
 
 // ---------- 가설 ----------
+// fde의 가설 양식(HYP_TEMPLATE) 안내 줄과 같은 여섯 영역
+const AREAS = ['데이터·보안', '실제 사용자', '기존 시스템', '예산·일정', '결정권자', '성공 기준'];
+
 function Hyp({ view }) {
   const s = useAutosave(view.round, 'hypothesis', view.hypothesis);
   const [busy, setBusy] = useState(false);
@@ -91,6 +94,13 @@ function Hyp({ view }) {
         <div class="pv-box">
           <div class="label app-muted">의뢰</div>${view.customer} · "${view.request}"
         </div>
+        <${NotePaper}>
+          <div class="label app-muted">숨은 제약이 나오는 영역</div>
+          <div class="app-actions" style="justify-content: flex-start; margin-top: 4px;">
+            ${AREAS.map((a) => html`<span class="app-chip">${a}</span>`)}
+          </div>
+          <div class="label app-muted" style="margin-top: 8px;">영역마다 "이 고객이라면 뭐가 걸릴까?"를 한 줄씩 적어 보세요.</div>
+        </${NotePaper}>
         <${PixelButton} busy=${busy} onClick=${meet}>만나러 가기 →</${PixelButton}>
       </div>
     </div>

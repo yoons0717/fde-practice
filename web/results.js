@@ -46,7 +46,9 @@ function useOpened(round, n) {
 
 function Reveal({ view, result, tabs }) {
   const cs = result.constraints;
-  const [opened, open] = useOpened(view.round, cs.length);
+  // 제약 카드 셋을 차례로 뒤집고, 마지막에 진짜 문제. 다 뒤집기 전엔 점수를 어디에도 보이지 않는다
+  const [opened, open] = useOpened(view.round, cs.length + 1);
+  const done = opened > cs.length;
   const [sel, setSel] = useState(opened ? 0 : null);
   const [fresh, setFresh] = useState(null); // 방금 뒤집은 카드만 뒤집히는 모양을 보인다
   const rp = result.real_problem;
@@ -59,7 +61,8 @@ function Reveal({ view, result, tabs }) {
   }
 
   return html`<${GameWindow} title=${`✉️ 봉투 열기 · ${roundLabel(view)}`}
-      status=${`제약 ${total(result)} / 3 · 진짜 문제 ${rp.score} · 가설 ${result.hypothesis.score} (참고)`}>
+      status=${done ? `제약 ${total(result)} / 3 · 진짜 문제 ${rp.score} · 가설 ${result.hypothesis.score} (참고)`
+        : `카드 ${opened} / ${cs.length + 1}장 뒤집음`}>
     ${tabs}
     <div class="app-split">
       <div class="app-main">
@@ -67,9 +70,10 @@ function Reveal({ view, result, tabs }) {
           ${cs.map((c, i) => i < opened
             ? html`<${SealCard} area=${c.area} score=${c.score} fact=${firstSentence(c.fact)} how=${'→ ' + c.short}
                 selected=${sel === i} fresh=${fresh === i} onClick=${() => setSel(i)} />`
-            : html`<${SealCard} back onClick=${next} />`)}
+            : html`<${SealCard} back label=${`제약 ${i + 1}`} next=${i === opened} onClick=${next} />`)}
         </div>
-        <div class="pv-box">
+        ${!done && html`<${SealCard} back label="진짜 문제" next=${opened === cs.length} onClick=${next} />`}
+        ${done && html`<div class=${'pv-box' + (fresh === cs.length ? ' app-flip' : '')}>
           <div class="app-actions" style="justify-content: space-between;">
             <span><span class="pv-seal__area">진짜 문제</span> <b>${rp.fact}</b></span>
             <${Stamp} value=${rp.score} />
@@ -82,12 +86,14 @@ function Reveal({ view, result, tabs }) {
           </div>
           <div class="label app-muted" style="margin-top: 8px;">→ ${rp.short}</div>
           ${rp.reason !== rp.short && html`<${MoreText} text=${rp.reason} />`}
-        </div>
-        ${result.twist && html`<${NotePaper}><b>이번 상황의 특징</b> · ${result.twist}</${NotePaper}>`}
+        </div>`}
+        ${done && result.twist && html`<${NotePaper}><b>이번 상황의 특징</b> · ${result.twist}</${NotePaper}>`}
       </div>
-      <div class="app-side">
-        ${sel === null
-          ? html`<div class="pv-box label app-muted">"? 다음 ▶"을 눌러 카드를 한 장씩 뒤집어요. 뒤집은 카드를 누르면 여기에 자세히 나와요.</div>`
+      <div class=${'app-side' + (sel === null || sel === cs.length ? ' app-side--hint-first' : '')}>
+        ${sel === null || sel === cs.length
+          ? html`<div class="pv-box label app-muted">${done
+              ? '제약 카드를 누르면 여기에 근거와 드러난 순간이 나와요.'
+              : '노란 테두리 카드를 눌러 한 장씩 뒤집어요. 제약 셋을 뒤집으면 마지막으로 진짜 문제가 열려요.'}</div>`
           : html`<${CardDetail} c=${cs[sel]} i=${sel} transcript=${view.transcript} name=${name} />`}
       </div>
     </div>
@@ -117,8 +123,9 @@ const CLOSING = [['summary', '요약해서 맞는지 확인받았다'], ['done_c
 const DOC_CHECKS = [['measurable', '완료 기준이 측정 가능하다'], ['out_of_scope', '안 하는 것을 적었다'], ['llm_wrong', 'LLM이 틀렸을 때를 적었다']];
 
 function Checks({ title, items, values }) {
+  const yes = items.filter(([k]) => values[k] && values[k].yes).length;
   return html`<div class="pv-box app-main">
-    <div class="title">${title}</div>
+    <div class="title">${title} <span class="app-chip">${yes} / ${items.length}</span></div>
     ${items.map(([k, label]) => {
       const v = values[k] || {};
       return html`<div class="app-row" style="align-items: flex-start; flex-wrap: nowrap;">
@@ -135,15 +142,15 @@ function Report({ view, result, tabs }) {
   return html`<${GameWindow} title=${`📋 성적표 · ${roundLabel(view)}`}
       status=${`마무리 ${count(result.closing)} / 3 · 문서 ${count(result.doc)} / 3`}>
     ${tabs}
-    <div class="app-split" style="align-items: stretch;">
-      <${Checks} title="대화 마무리" items=${CLOSING} values=${result.closing} />
-      <${Checks} title="문제 정의서" items=${DOC_CHECKS} values=${result.doc} />
-    </div>
     <${NotePaper}>
       <div class="title">다음 의뢰에서 고칠 것</div>
       <div style="margin-top: 4px;">${result.fix}</div>
       <div class="label app-muted" style="margin-top: 8px;">놓친 영역: ${result.missed_areas.join(' · ') || '없음'}</div>
     </${NotePaper}>
+    <div class="app-split" style="align-items: stretch;">
+      <${Checks} title="대화 마무리" items=${CLOSING} values=${result.closing} />
+      <${Checks} title="문제 정의서" items=${DOC_CHECKS} values=${result.doc} />
+    </div>
   </${GameWindow}>`;
 }
 

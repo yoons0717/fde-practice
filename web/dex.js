@@ -26,7 +26,7 @@ export function Dex() {
             <span class="label">${t.customer}</span><span class="caption">진짜 문제 ${t.last['진짜']}</span></button>`
         : html`<div class="pv-box app-dex__tile app-dex__tile--empty">
             <img class="app-sprite" src="ds/sprites/house-locked.svg" alt="" width="50" height="35" />
-            <span class="label app-muted">${t.week}주차</span></div>`)}
+            <span class="label">${t.customer}</span><span class="caption">${t.week}주차 · 아직</span></div>`)}
     </div>
     ${picked && html`<div class="pv-box app-actions" style="justify-content: flex-start;">
       <b>${picked.customer}</b><span class="label app-muted">${picked.topic}</span>
@@ -36,7 +36,7 @@ export function Dex() {
     <div class="app-split" style="align-items: stretch;">
       <div class="pv-box app-main">
         <div class="title">자주 놓치는 영역</div>
-        ${dex.missed.length === 0 ? html`<div class="label app-muted">아직 기록이 없어요.</div>`
+        ${dex.missed.length === 0 ? html`<div class="label app-muted">아직 기록이 없어요. 의뢰를 채점하면 놓친 영역이 막대로 쌓여요.</div>`
           : html`<div class="app-bars label">${dex.missed.map((m, i) => html`
             <span>${m.area}</span>
             <span class="app-bar" role="img" aria-label=${`${n}번 중 ${m.count}번`}>
@@ -45,7 +45,7 @@ export function Dex() {
       </div>
       <div class="pv-box app-side">
         <div class="title">고칠 것 모음</div>
-        ${dex.fixes.length === 0 && html`<div class="label app-muted">아직 기록이 없어요.</div>`}
+        ${dex.fixes.length === 0 && html`<div class="label app-muted">아직 기록이 없어요. 채점 때 고른 "고칠 것"이 여기에 모이고, 두 번 넘게 나오면 횟수가 붙어요.</div>`}
         ${dex.fixes.map((f) => html`<div>· ${f.text} ${f.count >= 2 && html`<span class="pv-tag">${f.count}번</span>`}</div>`)}
       </div>
     </div>

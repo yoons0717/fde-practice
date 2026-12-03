@@ -113,11 +113,12 @@ export function useAutosave(round, kind, initial) {
 }
 
 // ---------- 부품 (디자인 시스템 "파스텔 마을"과 같은 이름) ----------
+/** 창. status는 상태 꼬리표로(링크와 구분), home=false면 마을 링크를 뺀다(마을 화면). */
 export function GameWindow({ title, status, home = true, children }) {
   return html`<div class="pv-window app-window">
     <div class="pv-window__bar">
       <span class="app-bar-left">${title}</span>
-      <span class="app-bar-right">${status}${home && html`<a class="app-home" href="#dex">📖 도감</a><a class="app-home" href="#">⌂ 마을</a>`}</span>
+      <span class="app-bar-right">${status && html`<span class="app-chip">${status}</span>`}<a class="app-home" href="#dex">📖 도감</a>${home && html`<a class="app-home" href="#">⌂ 마을</a>`}</span>
     </div>
     <div class="pv-window__body">${children}</div>
   </div>`;
@@ -146,9 +147,12 @@ export function NotePaper({ children, style }) {
   return html`<div class="pv-paper" style=${style}>${children}</div>`;
 }
 
-export function SealCard({ back, selected, area, score, fact, how, onClick, fresh }) {
+/** 봉인 카드. back이면 뒷면: label(예: "제약 1"), next면 지금 뒤집을 차례(아니면 못 누른다). */
+export function SealCard({ back, label, next, selected, area, score, fact, how, onClick, fresh }) {
   if (back) {
-    return html`<button type="button" class="pv-seal pv-seal--back app-card-btn" onClick=${onClick}>? 다음 ▶</button>`;
+    return html`<button type="button" class=${'pv-seal pv-seal--back app-card-btn app-back' + (next ? ' app-back--next' : '')}
+        disabled=${!next} onClick=${onClick}>
+      <span>${label}</span><span class="app-back__hint">${next ? '눌러서 뒤집기 ▶' : '차례를 기다려요'}</span></button>`;
   }
   return html`<button type="button" class=${'pv-seal app-card-btn' + (selected ? ' pv-seal--selected' : '') + (fresh ? ' app-flip' : '')}
       aria-pressed=${!!selected} onClick=${onClick}>
@@ -206,7 +210,7 @@ function speakers(text, fallback) {
 }
 
 /** 말풍선 목록. 이 칸만 따로 스크롤되고, 맨 아래를 보고 있을 때만 새 답을 따라 내려간다. */
-export function ChatList({ lines, name, waiting }) {
+export function ChatList({ lines, name, waiting, head }) {
   const box = useRef();
   const atBottom = useRef(true);
   const [fresh, setFresh] = useState(false);
@@ -234,6 +238,7 @@ export function ChatList({ lines, name, waiting }) {
   }
 
   return html`<div class="pv-box app-chat">
+    ${head && html`<div class="app-chat__head">${head}</div>`}
     <div class="app-chat__list" ref=${box} onScroll=${onScroll} role="log" aria-live="polite">
       ${lines.length === 0 && !waiting && html`<div class="label app-muted">먼저 말을 거세요.</div>`}
       ${lines.map((l) => l.who === 'me'
@@ -252,16 +257,22 @@ export function Fold({ title, children }) {
     <div class="app-fold__body">${children}</div></details>`;
 }
 
+/** 줄 종류: '>' 안내 줄은 흐린 연필 글씨, '#' 제목 줄은 띠. 글자 폭이 바뀌면 커서가 어긋나서 굵기·크기는 그대로 둔다. */
+function noteLine(l) {
+  const t = l.trimStart();
+  return t.startsWith('>') ? 'app-note__hint' : t.startsWith('#') ? 'app-note__head' : '';
+}
+
 /** 공책 글상자: 파일 내용 그대로 고치되, '>' 안내 줄은 흐린 연필 글씨로 보인다.
  *  글상자 글자는 투명하게 두고, 같은 글을 뒤에 색을 입혀 겹쳐 그린다. */
-export function NoteText({ id, value, onInput, label }) {
+export function NoteText({ id, value, onInput, label, textRef }) {
   const back = useRef();
   const lines = value.split('\n');
   return html`<div class="app-note">
     <div class="app-text app-text--paper app-note__back" ref=${back} aria-hidden="true">
-      ${lines.map((l) => html`<div class=${l.trimStart().startsWith('>') ? 'app-note__hint' : ''}>${l || '\u00a0'}</div>`)}
+      ${lines.map((l) => html`<div class=${noteLine(l)}>${l || '\u00a0'}</div>`)}
     </div>
-    <${AutoText} id=${id} label=${label} value=${value} onInput=${onInput}
+    <${AutoText} id=${id} label=${label} value=${value} onInput=${onInput} textRef=${textRef}
       onScroll=${(e) => { back.current.scrollTop = e.target.scrollTop; }} />
   </div>`;
 }

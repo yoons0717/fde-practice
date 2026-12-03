@@ -1,6 +1,6 @@
 // 문제 정의서(다듬고 제출)와 채점 중(갈린 항목 고르기 → 점수 요약 → 고칠 것) 화면.
 import { html, useState, useEffect, useRef } from './preact-htm.js';
-import { api, enc, go, notify, roundLabel, GameWindow, PixelButton, Stamp, NotePaper, AutoText, MoreText, Fold, ReplayLine, useAutosave } from './parts.js';
+import { api, enc, go, notify, roundLabel, GameWindow, PixelButton, Stamp, NotePaper, NoteText, MoreText, Fold, ReplayLine, useAutosave } from './parts.js';
 import { shortName } from './talk.js';
 
 // ---------- 문제 정의서 ----------
@@ -52,16 +52,16 @@ export function Doc({ view }) {
         <nav class="app-toc" aria-label="칸으로 가기">
           ${heads.map(([l, i]) => html`<button type="button" onClick=${() => jump(i)}>${l.slice(3)}</button>`)}
         </nav>
-        <${AutoText} id="doc" value=${doc.text} onInput=${doc.change} textRef=${box} />
+        <${NoteText} id="doc" label="문제 정의서" value=${doc.text} onInput=${doc.change} textRef=${box} />
       </div>
       <div class="app-side">
-        <${Fold} title="대화 기록 · 누르면 문서에 인용돼요">
+        <div class="app-quote"><${Fold} title="대화 기록 · 누르면 문서에 인용돼요">
           ${view.transcript.map((l) => html`<${ReplayLine} who=${l.who === 'me' ? `나 ${l.turn}` : name}
             onClick=${() => quote(l.text)}>${l.text}</${ReplayLine}>`)}
-        </${Fold}>
+        </${Fold}></div>
         <${PixelButton} kind="ghost" disabled=${busy} onClick=${back}>← 인터뷰로 돌아가기</${PixelButton}>
+        ${why && html`<div class="app-hint" role="status">제출할 수 없어요 · ${why}</div>`}
         <${PixelButton} busy=${busy} disabled=${!!why} onClick=${submit}>제출하고 채점받기</${PixelButton}>
-        ${why && html`<div class="label app-muted">${why}</div>`}
         <div class="label app-muted">제출하면 가설·인터뷰·문제 정의서를 더 고칠 수 없어요.</div>
       </div>
     </div>
