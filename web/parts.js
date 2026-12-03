@@ -113,14 +113,22 @@ export function useAutosave(round, kind, initial) {
 }
 
 // ---------- 부품 (디자인 시스템 "파스텔 마을"과 같은 이름) ----------
-/** 창. status는 상태 꼬리표로(링크와 구분). home=false면 마을 링크, dex=false면 도감 링크를 뺀다(그 화면 자신). */
-export function GameWindow({ title, status, home = true, dex = true, children }) {
+// 창 바닥 마을 풍경 띠: [그림, 너비, 높이]. 도트 정수배(집 10×7 ×6, 나무 8×7 ×4)
+const SCENE = [['tree', 32, 28], ['house-visited', 60, 42], ['tree', 32, 28], ['house-open', 60, 42], ['tree', 32, 28],
+  ['house-locked', 60, 42], ['tree', 32, 28], ['house-locked', 60, 42], ['tree', 32, 28]];
+
+/** 창. status는 상태 꼬리표로(링크와 구분). home=false면 마을 링크, dex=false면 도감 링크를 뺀다(그 화면 자신).
+ *  scene=false면 바닥 풍경 띠를 뺀다(인터뷰·문제 정의서처럼 칸을 꽉 쓰는 화면). */
+export function GameWindow({ title, status, home = true, dex = true, scene = true, children }) {
   return html`<div class="pv-window app-window">
     <div class="pv-window__bar">
       <span class="app-bar-left">${title}</span>
       <span class="app-bar-right">${status && html`<span class="app-chip">${status}</span>`}${dex && html`<a class="app-home" href="#dex">📖 도감</a>`}${home && html`<a class="app-home" href="#">⌂ 마을</a>`}</span>
     </div>
     <div class="pv-window__body">${children}</div>
+    ${scene && html`<div class="app-scene" aria-hidden="true">
+      ${SCENE.map(([img, w, h]) => html`<img class="app-sprite" src=${`ds/sprites/${img}.svg`} alt="" width=${w} height=${h} />`)}
+    </div>`}
   </div>`;
 }
 

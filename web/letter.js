@@ -22,5 +22,6 @@ export function Letter({ view }) {
         <${PixelButton} onClick=${() => go(view.round, 'hyp')}>가설 쓰러 가기 →</${PixelButton}>
       </div>
     </div>
+    <div class="app-hero" aria-hidden="true"><img class="app-sprite" src="ds/sprites/cat-customer.svg" alt="" width="144" height="144" /></div>
   </${GameWindow}>`;
 }

@@ -107,7 +107,7 @@ export function Talk({ view }) {
 
   const shown = sending ? [...lines, { who: 'me', text: sending, turn: null }] : lines;
 
-  return html`<${GameWindow} title=${`🏫 ${view.customer} · "${view.request}"`} status=${`⏱ ${minutes}분`}>
+  return html`<${GameWindow} title=${`🏫 ${view.customer} · "${view.request}"`} status=${`⏱ ${minutes}분`} scene=${false}>
     ${view.prev && html`<${Dialog} open=${note} title="📝 지난 의뢰에서 남긴 쪽지" okLabel="인터뷰 시작 →" cancelLabel=${null}
         onOk=${() => setNote(false)} onCancel=${() => setNote(false)}>
       <${NotePaper}>

@@ -46,7 +46,7 @@ export function Doc({ view }) {
   const back = () => leave('talk');
   const submit = () => leave('grading');
 
-  return html`<${GameWindow} title=${`📄 문제 정의서 · ${roundLabel(view)}`} status=${doc.status}>
+  return html`<${GameWindow} title=${`📄 문제 정의서 · ${roundLabel(view)}`} status=${doc.status} scene=${false}>
     <div class="app-split">
       <div class="app-main">
         <label for="doc" class="label app-muted">문제 정의서</label>

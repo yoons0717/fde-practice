@@ -18,6 +18,8 @@ function parseHash() {
 }
 
 const RESULT_SCREENS = ['reveal', 'report', 'replay', 'redpen'];
+// 창 밖 하늘의 구름: [왼쪽 %, 위 %, 너비]. 구름 9×3 칸 ×8, ×12
+const CLOUDS = [[1, 6, 72], [92, 14, 108], [2, 48, 108], [93, 62, 72], [30, 0.4, 72], [64, 0.2, 108]];
 const EDIT_SCREENS = ['letter', 'hyp', 'talk', 'doc'];
 
 /** 채점 상태에 맞지 않는 화면이면 맞는 화면 이름을 돌려준다. 'resume'은 마을의 "이어 하기". */
@@ -38,7 +40,8 @@ function App() {
     addEventListener('hashchange', onHash);
     return () => removeEventListener('hashchange', onHash);
   }, []);
-  return html`<div class="app"><${Notice} />
+  return html`<div class="app">${CLOUDS.map(([x, y, w]) => html`<img class="app-cloud" src="ds/sprites/cloud.svg" alt=""
+      width=${w} height=${w / 3} style=${`left: ${x}%; top: ${y}%;`} />`)}<${Notice} />
     ${route.screen === 'start' ? html`<${VillageMap} />`
       : route.screen === 'dex' ? html`<${Dex} />`
       : html`<${RoundScreen} key=${route.round + '/' + route.screen} round=${route.round} screen=${route.screen} />`}
