@@ -50,6 +50,18 @@ class GradeTest(unittest.TestCase):
         self.assertEqual(out["splits"][0]["choices"], ["○", "△", "✕"])
         self.assertEqual(len(out["splits"][0]["runs"]), 3)
 
+    def test_split_shows_what_i_wrote(self):
+        # 갈린 항목을 고를 때 근거: 진짜 문제·가설은 내가 쓴 칸, 제약은 채점관마다 끌어낸 내 발언 번호
+        (self.root / "가설" / f"{self.r}.md").write_text(self.fde.HYP_TEMPLATE.replace("(한 줄)\n", "(한 줄)\n요약이 아니라 다시 꺼내 볼 방법이 없다\n", 1))
+        out = self.grade([find_run((1, 1, 0.5), "○", "○", (7, None, 3)), find_run((0.5, 1, 0.5), "△", "△", (5, None, 3)),
+                          find_run((0, 1, 0.5), "✕", "✕", (None, None, 3))])
+        splits = {s["key"]: s for s in out["splits"]}
+        self.assertEqual(splits["real"]["mine"], "일지를 아무도 다시 읽지 않는다.\n두 번째 줄")
+        self.assertEqual(splits["hyp"]["mine"], "요약이 아니라 다시 꺼내 볼 방법이 없다")
+        self.assertNotIn("mine", splits["c0"])
+        self.assertEqual([r["turn"] for r in splits["c0"]["runs"]], [7, 5, None])
+        self.assertNotIn("turn", splits["real"]["runs"][0])
+
     def test_grade_returns_summary(self):
         out = self.grade()
         self.assertEqual(out["decided"], {"c0": "1", "c1": "1", "c2": "0.5", "real": "○", "hyp": "✕"})

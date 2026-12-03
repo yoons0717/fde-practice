@@ -153,6 +153,10 @@ export function Grading({ view }) {
       <div class="title">의견이 갈린 항목</div>
       ${g.splits.map((s) => html`<div style="margin-top: 8px;">
         <div class="label app-muted">${s.label} · 채점관 세 명의 의견이 모두 달랐어요. 근거를 보고 골라 주세요.</div>
+        ${s.mine !== undefined && html`<div class="pv-box" style="margin-top: 6px;">
+          <div class="label app-muted">${s.key === 'hyp' ? '내가 쓴 것 · 가설 "진짜 문제는 이거 같다" 칸' : '내가 쓴 것 · 문제 정의서 "진짜 문제" 칸'}</div>
+          <div class="pv-line pv-line--turn" style="white-space: pre-wrap; margin-top: 4px;">${s.mine || '(비어 있어요)'}</div>
+        </div>`}
         <div class="app-cards" style="margin-top: 6px;">
           ${s.runs.map((r, i) => html`<div class=${'pv-box' + (picks[s.key] === r.score ? ' pv-seal--selected' : '')}
               style="display: flex; flex-direction: column; gap: 6px;">
@@ -160,6 +164,7 @@ export function Grading({ view }) {
               <span class="pv-seal__area">채점관 ${i + 1}</span><${Stamp} value=${r.score} />
             </div>
             <${MoreText} text=${r.reason} />
+            ${r.turn && html`<div class="label app-muted">근거: 나[${r.turn}]</div>`}
           </div>`)}
         </div>
         <div class="app-actions" style="justify-content: flex-start; margin-top: 6px;">

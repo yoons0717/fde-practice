@@ -486,8 +486,15 @@ def grade(round_name):
     for key, label, runs, choices in grade_items(load_seal(round_name), pend["finds"]):
         picked = settle(runs, choices)
         if picked is None:
-            splits.append({"key": key, "label": label, "choices": choices,
-                           "runs": [{"score": norm(r["score"]), "reason": r.get("reason", "")} for r in runs]})
+            # 고를 때 볼 근거: 제약은 채점관마다 끌어낸 내 발언 번호, 진짜 문제·가설은 내가 쓴 칸
+            split = {"key": key, "label": label, "choices": choices,
+                     "runs": [{"score": norm(r["score"]), "reason": r.get("reason", ""),
+                               **({"turn": r.get("opened_turn")} if key.startswith("c") else {})} for r in runs]}
+            if key == "real":
+                split["mine"] = my_real_problem(read_or_empty(DOC / f"{round_name}.md"))
+            if key == "hyp":
+                split["mine"] = my_section(read_or_empty(HYP / f"{round_name}.md"), "진짜 문제는 이거 같다")
+            splits.append(split)
         else:
             decided[key] = picked
     close = pend["close"]
@@ -525,12 +532,17 @@ def read_pending(round_name):
         die("채점 중간 기록이 깨져서 지웠어요. 다시 채점해 주세요.")
 
 
-def my_real_problem(doc):
-    """문제 정의서의 '## 진짜 문제' 칸에서 '>' 안내 줄을 뺀 글."""
-    m = re.search(r"^## 진짜 문제[^\n]*\n(.*?)(?=^## |\Z)", doc, re.M | re.S)
+def my_section(text, head):
+    """'## head'로 시작하는 칸에서 '>' 안내 줄을 뺀 글."""
+    m = re.search(rf"^## {re.escape(head)}[^\n]*\n(.*?)(?=^## |\Z)", text, re.M | re.S)
     if not m:
         return ""
     return "\n".join(l for l in m.group(1).splitlines() if not l.lstrip().startswith(">")).strip()
+
+
+def my_real_problem(doc):
+    """문제 정의서의 '## 진짜 문제' 칸에서 '>' 안내 줄을 뺀 글."""
+    return my_section(doc, "진짜 문제")
 
 
 def finalize(round_name, picks, fix):
