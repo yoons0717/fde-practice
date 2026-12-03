@@ -251,6 +251,28 @@ export function ChatList({ lines, name, waiting, head }) {
   </div>`;
 }
 
+/** 게임 창 모양 팝업. 되돌릴 수 없는 동작을 묻거나 한 번 읽을 쪽지를 보인다. 브라우저 <dialog>라 Esc로 닫히고 뒤 화면은 눌리지 않는다.
+ *  cancelLabel=null이면 단추가 하나다(쪽지). */
+export function Dialog({ open, title, okLabel, cancelLabel = '취소', busy, onOk, onCancel, children }) {
+  const box = useRef();
+  useEffect(() => {
+    const d = box.current;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+  return html`<dialog ref=${box} class="pv-window app-dialog" aria-label=${title}
+      onCancel=${(e) => { e.preventDefault(); if (!busy) onCancel(); }}>
+    <div class="pv-window__bar"><span>${title}</span></div>
+    <div class="pv-window__body">
+      ${children}
+      <div class="app-actions">
+        ${cancelLabel && html`<${PixelButton} kind="ghost" disabled=${busy} onClick=${onCancel}>${cancelLabel}</${PixelButton}>`}
+        <${PixelButton} busy=${busy} onClick=${onOk}>${okLabel}</${PixelButton}>
+      </div>
+    </div>
+  </dialog>`;
+}
+
 /** 접고 펼 수 있는 보조 칸 */
 export function Fold({ title, children }) {
   return html`<details class="pv-box app-fold" open><summary>${title}</summary>

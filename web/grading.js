@@ -1,12 +1,13 @@
 // 문제 정의서(다듬고 제출)와 채점 중(갈린 항목 고르기 → 점수 요약 → 고칠 것) 화면.
 import { html, useState, useEffect, useRef } from './preact-htm.js';
-import { api, enc, go, notify, roundLabel, GameWindow, PixelButton, Stamp, NotePaper, NoteText, MoreText, Fold, ReplayLine, useAutosave } from './parts.js';
+import { api, enc, go, notify, roundLabel, GameWindow, PixelButton, Stamp, NotePaper, NoteText, MoreText, Fold, ReplayLine, Dialog, useAutosave } from './parts.js';
 import { shortName } from './talk.js';
 
 // ---------- 문제 정의서 ----------
 export function Doc({ view }) {
   const doc = useAutosave(view.round, 'doc', view.doc);
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false); // 제출은 되돌릴 수 없어서 팝업으로 한 번 더 묻는다
   const box = useRef();
   const name = shortName(view.customer);
   const heads = doc.text.split('\n').map((l, i) => [l, i]).filter(([l]) => l.startsWith('## '));
@@ -61,7 +62,12 @@ export function Doc({ view }) {
         </${Fold}></div>
         <${PixelButton} kind="ghost" disabled=${busy} onClick=${back}>← 인터뷰로 돌아가기</${PixelButton}>
         ${why && html`<div class="app-hint" role="status">제출할 수 없어요 · ${why}</div>`}
-        <${PixelButton} busy=${busy} disabled=${!!why} onClick=${submit}>제출하고 채점받기</${PixelButton}>
+        <${PixelButton} busy=${busy} disabled=${!!why} onClick=${() => setAsking(true)}>제출하고 채점받기</${PixelButton}>
+        <${Dialog} open=${asking} title="📮 제출하기" okLabel="제출하고 채점받기" cancelLabel="더 고치기" busy=${busy}
+            onOk=${submit} onCancel=${() => setAsking(false)}>
+          <div><b>${view.place}</b> · ${view.topic}</div>
+          <div>제출하면 가설·인터뷰·문제 정의서를 더 고칠 수 없어요. 채점은 1~2분 걸려요.</div>
+        </${Dialog}>
         <div class="label app-muted">제출하면 가설·인터뷰·문제 정의서를 더 고칠 수 없어요.</div>
       </div>
     </div>
@@ -82,6 +88,7 @@ export function Grading({ view }) {
   const [picks, setPicks] = useState({});
   const [fix, setFix] = useState('');
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false); // 기록에 남기면 바꿀 수 없어서 팝업으로 한 번 더 묻는다
   const alive = useRef(true);
 
   async function run() {
@@ -160,8 +167,13 @@ export function Grading({ view }) {
           onInput=${(e) => setFix(e.target.value)} />
         <div class="label app-muted" style="margin-top: 6px;"><${MoreText} text=${'근거: ' + g.fix.reason} /></div>
         <div class="app-actions" style="margin-top: 10px;">
-          <${PixelButton} busy=${busy} onClick=${confirm}>확인 → 봉투 열기</${PixelButton}>
+          <${PixelButton} busy=${busy} onClick=${() => setAsking(true)}>확인 → 봉투 열기</${PixelButton}>
         </div>
-      </${NotePaper}>`}
+      </${NotePaper}>
+      <${Dialog} open=${asking} title="⚖ 채점 마무리" okLabel="기록하고 봉투 열기" cancelLabel="돌아가기" busy=${busy}
+          onOk=${confirm} onCancel=${() => setAsking(false)}>
+        <div>고른 판정과 고칠 것을 기록에 남겨요. 남긴 뒤에는 바꿀 수 없어요.</div>
+        <${NotePaper}><div class="label app-muted">다음 의뢰에서 고칠 것</div><div>${fix || '(비어 있음)'}</div></${NotePaper}>
+      </${Dialog}>`}
   </${GameWindow}>`;
 }

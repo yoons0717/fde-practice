@@ -150,6 +150,11 @@ class RoundTest(unittest.TestCase):
         r = self.new_round()
         self.assertEqual(self.fde.round_view(r)["place"], "동네 학원")
 
+    def test_round_view_topic(self):
+        # 제출 팝업에 "고객 · 주제"를 보여준다. 주제는 주제.md 칸이라 봉인과 상관없다
+        r = self.new_round()
+        self.assertEqual(self.fde.round_view(r)["topic"], "상담 일지 요약")
+
     def test_round_view_hides_seal(self):
         r = self.new_round()
         text = json.dumps(self.fde.round_view(r), ensure_ascii=False)

@@ -117,10 +117,12 @@ textarea.app-text:read-only { background: var(--ground); }
   border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 0 var(--space-2); white-space: nowrap; }
 .app-request { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; color: var(--ink); margin-top: var(--space-1); }
 
-/* 의뢰 지우기 확인: 카드 안에서 묻는다 (브라우저 확인 창은 쓰지 않는다) */
-.app-drop { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-2);
-  padding: var(--space-2); background: var(--fail-bg); border: var(--border-thin) solid var(--fail); border-radius: var(--radius-tag); }
-.app-drop .label { flex-basis: 100%; color: var(--fail); }
+/* 팝업: 가운데 작은 게임 창, 뒤는 어둡게 */
+.app-dialog { padding: 0; width: min(420px, calc(100vw - 32px)); color: var(--ink); }
+.app-dialog::backdrop { background: rgb(61 85 102 / .45); } /* --ink. ::backdrop은 변수를 못 받는 브라우저가 있어 값으로 */
+.app-dialog[open] { animation: app-pop .2s steps(2); }
+@keyframes app-pop { from { transform: scale(.9); } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .app-dialog[open] { animation: none; } }
 
 /* 9px 글씨(집 이름, 화분, 카드 짧은 이유)는 읽기 힘들어 11px로. 도트 글꼴은 정해진 크기만 쓴다(설계 문서 디자인 기준) */
 .pv .caption, .pv-pot, .pv-seal__how { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; }
@@ -153,3 +155,10 @@ textarea.app-text:read-only { background: var(--ground); }
   border: var(--border-thin) dashed var(--fail); border-radius: var(--radius-pin); transform: rotate(4deg); }
 .app-letter__request { font-family: var(--font-pixel); font-size: 22px; line-height: 30px; margin: var(--space-3) 0; white-space: pre-wrap; }
 .app-letter__seal { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; }
+
+/* 좁은 화면 마을: 땅을 정사각형으로, 집(10×7 칸)은 ×4, 고양이(12×12 칸)는 ×3 */
+@media (max-width: 720px) {
+  .app-map { aspect-ratio: 1 / 1; }
+  .app-map__house > img:not(.app-map__flag) { width: 40px; height: 28px; }
+  .app-map__cat { width: 36px; height: 36px; }
+}

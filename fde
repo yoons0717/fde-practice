@@ -367,7 +367,7 @@ def round_view(round_name):
     state = ("graded" if graded(name, round_name)
              else "grading" if pending_file(round_name).exists() else "open")
     hyp, doc = read_or_empty(HYP / f"{round_name}.md"), read_or_empty(DOC / f"{round_name}.md")
-    return {"round": round_name, "name": name, "week": t["week"], "place": t["customer"],
+    return {"round": round_name, "name": name, "week": t["week"], "place": t["customer"], "topic": t["topic"],
             "customer": seal["customer"], "request": seal["request"], "retry": round_name.endswith(RETRY),
             "hypothesis": hyp, "doc": doc,
             "hyp_empty": hyp in ("", HYP_TEMPLATE), "doc_empty": doc in ("", DOC_TEMPLATE),

@@ -1,12 +1,13 @@
 // 마을 지도(시작 화면). 주차별 구역 넷에 주제 집을 놓고, 집을 누르면 오른쪽에 주제 카드가 나온다.
 import { html, useState, useEffect, useRef } from './preact-htm.js';
-import { api, enc, go, GameWindow, PixelButton, NotePaper, resumeScreen } from './parts.js';
+import { api, enc, go, GameWindow, PixelButton, NotePaper, Dialog, resumeScreen } from './parts.js';
 
 const SPRITE = 'ds/sprites/';
 // 구역 안에서 집을 놓는 자리 (구역 왼쪽 위 기준 %, 집 왼쪽 위)
-const SLOTS = [[8, 16], [40, 34], [66, 8], [14, 60]];
+// 주차마다 집 셋: 왼쪽 위, 오른쪽 위, 가운데 아래. 오른쪽 아래는 고양이, 왼쪽 아래는 주차 표 자리
+const SLOTS = [[8, 10], [56, 10], [26, 50], [60, 52]];
 const AREAS = { 1: [0, 0], 2: [50, 0], 3: [0, 50], 4: [50, 50] };
-const TREES = [[2, 2], [30, 42], [92, 56], [64, 90], [24, 90]]; // 고양이·주차 표와 겹치지 않는 자리
+const TREES = [[1, 1], [34, 43], [84, 43], [34, 93], [84, 93]]; // 구역마다 아래쪽 집과 고양이 사이
 const HOUSE = { visited: ['house-visited', '다녀온 곳'], open: ['house-open', '이번 주'], locked: ['house-locked', '다른 주'] };
 // 진행 중인 의뢰: 이어서 갈 화면 → [버튼 글, 지금 어디까지 했는지]
 const RESUME = {
@@ -32,7 +33,7 @@ function TopicButtons({ t, make, view }) {
 
 function TopicCard({ t, last, make, refresh }) {
   const [view, setView] = useState(null); // 의뢰가 있으면: 요청 한 줄, 어디까지 했는지
-  const [asking, setAsking] = useState(false); // 지우기 전에 카드 안에서 한 번 더 묻는다
+  const [asking, setAsking] = useState(false); // 지우기 전에 팝업으로 한 번 더 묻는다
   const [dropping, setDropping] = useState(false);
   useEffect(() => {
     setView(null);
@@ -66,13 +67,12 @@ function TopicCard({ t, last, make, refresh }) {
     <div class="app-actions" style="justify-content: flex-start; margin-top: 8px;">
       <${TopicButtons} t=${t} make=${make} view=${view} />
     </div>
-    ${t.state === 'doing' && view && view.state === 'open' && (asking
-      ? html`<div class="app-drop" role="group" aria-label="의뢰 지우기 확인">
-          <span class="label">가설·대화·문제 정의서가 모두 사라져요. 지울까요?</span>
-          <${PixelButton} busy=${dropping} onClick=${drop}>지우기</${PixelButton}>
-          <${PixelButton} kind="ghost" disabled=${dropping} onClick=${() => setAsking(false)}>취소</${PixelButton}>
-        </div>`
-      : html`<button type="button" class="app-more-btn" style="margin-top: 8px;" onClick=${() => setAsking(true)}>의뢰 지우고 처음부터</button>`)}
+    ${t.state === 'doing' && view && view.state === 'open' && html`
+      <button type="button" class="app-more-btn" style="margin-top: 8px;" onClick=${() => setAsking(true)}>의뢰 지우고 처음부터</button>
+      <${Dialog} open=${asking} title="🗑 의뢰 지우기" okLabel="지우기" busy=${dropping} onOk=${drop} onCancel=${() => setAsking(false)}>
+        <div><b>${t.customer}</b> · ${t.topic}</div>
+        <div>가설·대화(${view.transcript.filter((l) => l.who === 'me').length}마디)·문제 정의서가 모두 사라져요. 되돌릴 수 없어요.</div>
+      </${Dialog}>`}
     ${t.state === 'making' && html`<div class="label app-muted">1분 안팎 걸려요. 다 되면 "편지 열기"로 바뀌어요. 그 사이 다른 곳에 가도 돼요.</div>`}
   </div>`;
 }
@@ -116,6 +116,7 @@ export function VillageMap() {
   const t = topics.find((x) => x.name === sel);
   const last = (name) => (dex.topics.find((d) => d.name === name) || {}).last;
   const byWeek = (w) => topics.filter((x) => x.week === w);
+  const customerOf = (name) => (topics.find((x) => x.name === name) || {}).customer || name; // 화분 이름도 집 이름과 같게
 
   return html`<${GameWindow} title=${`🗓 ${week.week}주차`} status=${`이번 주 의뢰 ${left}개 남음`} home=${false}>
     <div class="app-split">
@@ -148,7 +149,7 @@ export function VillageMap() {
           <div class="label">새 의뢰 셋 중 꽃 두 송이(제약 2점 이상 + 진짜 문제 ○)면 이번 주 통과</div>
           <div class="pv-pots" style="margin-top: 6px;">
             ${week.pots.map((p) => html`<span class=${'pv-pot' + (p.state === 'empty' ? ' pv-pot--empty' : '')}>
-              <img src=${SPRITE + POT[p.state][0] + '.svg'} alt=${POT[p.state][1]} />${p.name || '남음'}</span>`)}
+              <img src=${SPRITE + POT[p.state][0] + '.svg'} alt=${POT[p.state][1]} />${customerOf(p.name) || '남음'}</span>`)}
           </div>
         </${NotePaper}>
       </div>

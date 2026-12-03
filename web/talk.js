@@ -1,6 +1,6 @@
 // 인터뷰 화면: 왼쪽 대화, 오른쪽 문제 정의서(들으면서 적는다).
 import { html, useState, useEffect, useRef } from './preact-htm.js';
-import { api, enc, go, notify, GameWindow, PixelButton, NotePaper, AutoText, NoteText, ChatList, useAutosave } from './parts.js';
+import { api, enc, go, notify, GameWindow, PixelButton, NotePaper, AutoText, NoteText, ChatList, Dialog, useAutosave } from './parts.js';
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -108,14 +108,14 @@ export function Talk({ view }) {
   const shown = sending ? [...lines, { who: 'me', text: sending, turn: null }] : lines;
 
   return html`<${GameWindow} title=${`🏫 ${view.customer} · "${view.request}"`} status=${`⏱ ${minutes}분`}>
-    ${note && html`<${NotePaper}>
-      <div class="app-actions" style="justify-content: space-between;">
-        <b>지난 의뢰에서 남긴 쪽지</b>
-        <button type="button" class="app-more-btn" onClick=${() => setNote(false)}>닫기</button>
-      </div>
-      <div>놓친 영역: ${view.prev.missed || '없음'}</div>
-      <div>고칠 것: ${view.prev.fix || '없음'}</div>
-    </${NotePaper}>`}
+    ${view.prev && html`<${Dialog} open=${note} title="📝 지난 의뢰에서 남긴 쪽지" okLabel="인터뷰 시작 →" cancelLabel=${null}
+        onOk=${() => setNote(false)} onCancel=${() => setNote(false)}>
+      <${NotePaper}>
+        <div class="label app-muted">놓친 영역</div><div>${view.prev.missed || '없음'}</div>
+        <div class="label app-muted" style="margin-top: 6px;">이번 의뢰에서 고칠 것</div><div>${view.prev.fix || '없음'}</div>
+      </${NotePaper}>
+      <div class="label app-muted">인터뷰 중에는 다시 안 보여요. 지금 한 번 읽고 시작해요.</div>
+    </${Dialog}>`}
     ${view.hyp_empty && html`<div class="app-hint">가설이 아직 비어 있어요. 그래도 시작할 수 있어요.</div>`}
     <div class="app-split">
       <div class="app-main">
