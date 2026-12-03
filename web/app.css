@@ -187,3 +187,10 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-menu a:hover { text-decoration: underline; }
 .app-menu a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .app-menu a.app-menu--here { background: var(--bar); }
+
+/* 내용이 하나뿐인 화면(기다리는 중, 실패, 못 찾음): 창 가운데에 */
+.app-center { margin: auto; display: flex; flex-direction: column; align-items: center; gap: var(--space-2); text-align: center; max-width: 480px; }
+.app-chat__empty { margin: auto; color: var(--muted); }
+/* 다시 보기 대화 목록: 창 안에 맞춰 칸 안에서 스크롤(바닥 띠에 가리지 않게) */
+.app-replay-list { gap: 2px; max-height: min(70vh, 720px); overflow-y: auto; }
+@media (min-width: 721px) { .app-replay-list { max-height: calc(100vh - 340px); } }

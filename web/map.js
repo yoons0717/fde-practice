@@ -52,11 +52,13 @@ function TopicCard({ t, last, make, refresh }) {
       setDropping(false);
     }
   }
-  const progress = t.state === 'doing' && view ? RESUME[resumeScreen(view)][1](view)
+  // 한 줄 안내는 상태와 상관없이 늘 버튼 바로 위에 둔다
+  const progress = t.state === 'making' ? '편지가 오고 있어요. 1분 안팎 걸리니 다른 곳에 가 있어도 돼요.'
+    : t.state === 'doing' && view ? RESUME[resumeScreen(view)][1](view)
     : last ? `지난 의뢰: 제약 ${last['제약']} · 진짜 문제 ${last['진짜']}`
     : t.state === 'todo' ? '아직 다녀오지 않았어요.' : '';
   // 상태는 점수 도장과 헷갈리지 않게 작은 꼬리표로. 도장은 점수에만 쓴다
-  const state = { making: '편지 오는 중', doing: '진행 중', graded: '채점 끝', done: '모두 끝' }[t.state];
+  const state = { todo: '안 감', making: '편지 오는 중', doing: '진행 중', graded: '채점 끝', done: '모두 끝' }[t.state];
   return html`<div class="pv-box" style="padding-top: 16px;">
     <span class="pv-tag">${t.customer}</span>
     <div class="app-actions" style="justify-content: space-between; margin-top: 4px;">
@@ -73,7 +75,6 @@ function TopicCard({ t, last, make, refresh }) {
         <div><b>${t.customer}</b> · ${t.topic}</div>
         <div>가설·대화(${view.transcript.filter((l) => l.who === 'me').length}마디)·문제 정의서가 모두 사라져요. 되돌릴 수 없어요.</div>
       </${Dialog}>`}
-    ${t.state === 'making' && html`<div class="label app-muted">1분 안팎 걸려요. 다 되면 "편지 열기"로 바뀌어요. 그 사이 다른 곳에 가도 돼요.</div>`}
   </div>`;
 }
 

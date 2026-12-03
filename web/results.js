@@ -236,7 +236,7 @@ function Replay({ view, result, tabs }) {
         onClick=${() => setOnly(only === k ? null : k)}>${label} ${count(k)}</${PixelButton}>`)}
     </div>
     <div class="app-split">
-      <div class="pv-box app-main" style="gap: 2px; max-height: min(70vh, 720px); overflow-y: auto;">
+      <div class="pv-box app-main app-replay-list">
         ${t.map((l, i) => {
           const ms = marks[i];
           const kind = ['open', 'turn', 'miss'].find((k) => has(i, k));

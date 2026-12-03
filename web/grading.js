@@ -57,6 +57,7 @@ export function Doc({ view }) {
       </div>
       <div class="app-side">
         <div class="app-quote"><${Fold} title="대화 기록 · 누르면 문서에 인용돼요">
+          ${view.transcript.length === 0 && html`<div class="label app-muted">아직 대화가 없어요. 인터뷰에서 고객과 이야기하면 여기에 나와요.</div>`}
           ${view.transcript.map((l) => html`<${ReplayLine} who=${l.who === 'me' ? `나 ${l.turn}` : name}
             onClick=${() => quote(l.text)}>${l.text}</${ReplayLine}>`)}
         </${Fold}></div>
@@ -119,10 +120,23 @@ export function Grading({ view }) {
 
   const title = `⚖ 채점 · ${roundLabel(view)}`;
   if (failed) {
-    return html`<${GameWindow} title=${title}><div class="app-actions" style="justify-content: flex-start;">
-      <${PixelButton} onClick=${run}>다시 채점</${PixelButton}></div></${GameWindow}>`;
+    return html`<${GameWindow} title=${title}>
+      <div class="app-center">
+        <div>채점하지 못했어요. 위 알림에 이유가 있어요.</div>
+        <div class="label app-muted">문제 정의서와 대화는 그대로 있어요. 잠시 뒤 다시 눌러 주세요.</div>
+        <${PixelButton} onClick=${run}>다시 채점</${PixelButton}>
+      </div>
+    </${GameWindow}>`;
   }
-  if (!g) return html`<${GameWindow} title=${title}><div class="pv-box" role="status">채점 중… (1~2분)</div></${GameWindow}>`;
+  if (!g) {
+    return html`<${GameWindow} title=${title}>
+      <div class="app-center" role="status">
+        <img class="app-sprite" src="ds/sprites/cat-customer.svg" alt="" width="96" height="96" />
+        <div class="title">채점 중… (1~2분)</div>
+        <div class="label app-muted">채점관 세 명이 대화와 문제 정의서를 읽고 있어요. 이 화면을 떠났다 와도 채점은 이어져요.</div>
+      </div>
+    </${GameWindow}>`;
+  }
 
   const left = g.splits.filter((s) => !picks[s.key]).length;
   const score = { ...g.decided, ...picks };

@@ -59,7 +59,14 @@ function RoundScreen({ round, screen }) {
       else setView(v);
     }).catch(() => setFailed(true)); // 이유는 알림 줄에 나온다
   }, []);
-  if (failed) return html`<${GameWindow} title="이 의뢰를 열 수 없어요" />`;
+  if (failed) {
+    return html`<${GameWindow} title="이 의뢰를 열 수 없어요">
+      <div class="app-center">
+        <div>지운 의뢰이거나 주소가 바뀌었어요.</div>
+        <a class="pv-btn" href="#" style="text-decoration: none;">⌂ 마을로</a>
+      </div>
+    </${GameWindow}>`;
+  }
   if (!view) return html`<${GameWindow} title="불러오는 중…" />`;
   if (screen === 'letter') return html`<${Letter} view=${view} />`;
   if (screen === 'hyp') return html`<${Hyp} view=${view} />`;

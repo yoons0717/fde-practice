@@ -254,12 +254,12 @@ export function ChatList({ lines, name, waiting, head }) {
   return html`<div class="pv-box app-chat">
     ${head && html`<div class="app-chat__head">${head}</div>`}
     <div class="app-chat__list" ref=${box} onScroll=${onScroll} role="log" aria-live="polite">
-      ${lines.length === 0 && !waiting && html`<div class="label app-muted">먼저 말을 거세요.</div>`}
+      ${lines.length === 0 && !waiting && html`<div class="app-chat__empty">먼저 말을 거세요.</div>`}
       ${lines.map((l) => l.who === 'me'
         ? html`<div class="app-bubble app-bubble--me">${l.text}</div>`
         : speakers(l.text, name).map((s) => html`<div class="app-bubble-wrap"><span class="pv-tag">${s.name}</span>
             <div class="app-bubble">${s.text}</div></div>`))}
-      ${waiting && html`<div class="app-bubble-wrap"><span class="pv-tag">${name}</span><div class="app-bubble">…</div></div>`}
+      ${waiting && html`<div class="app-bubble-wrap"><span class="pv-tag">${name}</span><div class="app-bubble app-muted">답을 생각하는 중…</div></div>`}
     </div>
     ${fresh && html`<button type="button" class="pv-btn pv-btn--tag app-chat__new" onClick=${toBottom}>새 답 ↓</button>`}
   </div>`;
