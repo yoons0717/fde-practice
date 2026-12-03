@@ -11,7 +11,7 @@ const TREES = [[1, 1], [34, 43], [84, 43], [34, 93], [84, 93]]; // 구역마다 
 const HOUSE = { visited: ['house-visited', '다녀온 곳'], open: ['house-open', '이번 주'], locked: ['house-locked', '다른 주'] };
 // 진행 중인 의뢰: 이어서 갈 화면 → [버튼 글, 지금 어디까지 했는지]
 const RESUME = {
-  letter: ['편지 열기', () => '편지가 도착했어요.'],
+  letter: ['의뢰서 열기', () => '의뢰서가 도착했어요.'],
   hyp: ['가설 이어 쓰기', () => '가설을 쓰는 중이에요.'],
   talk: ['인터뷰 이어 하기', (v) => `인터뷰 ${v.transcript.filter((l) => l.who === 'me').length}마디까지 했어요.`],
   grading: ['채점 화면으로', () => '채점을 시작했어요.'],
@@ -21,7 +21,7 @@ const POT = { bloom: ['pot-bloom', '꽃 핀 화분: 통과'], sprout: ['pot-spro
 /** 주제 상태(todo/making/doing/graded/done)에 따른 버튼 */
 function TopicButtons({ t, make, view }) {
   const result = html`<${PixelButton} kind="ghost" onClick=${() => go(t.round, 'reveal')}>결과 보기</${PixelButton}>`;
-  if (t.state === 'making') return html`<${PixelButton} busy>편지가 오는 중…</${PixelButton}>`;
+  if (t.state === 'making') return html`<${PixelButton} busy>의뢰서가 오는 중…</${PixelButton}>`;
   if (t.state === 'todo') return html`<${PixelButton} onClick=${() => make(t.name)}>의뢰 받기</${PixelButton}>`;
   if (t.state === 'doing') {
     const label = view ? RESUME[resumeScreen(view)][0] : '이어 하기';
@@ -53,12 +53,12 @@ function TopicCard({ t, last, make, refresh }) {
     }
   }
   // 한 줄 안내는 상태와 상관없이 늘 버튼 바로 위에 둔다
-  const progress = t.state === 'making' ? '편지가 오고 있어요. 1분 안팎 걸리니 다른 곳에 가 있어도 돼요.'
+  const progress = t.state === 'making' ? '의뢰서가 오고 있어요. 1분 안팎 걸리니 다른 곳에 가 있어도 돼요.'
     : t.state === 'doing' && view ? RESUME[resumeScreen(view)][1](view)
     : last ? `지난 의뢰: 제약 ${last['제약']} · 진짜 문제 ${last['진짜']}`
     : t.state === 'todo' ? '아직 다녀오지 않았어요.' : '';
   // 상태는 점수 도장과 헷갈리지 않게 작은 꼬리표로. 도장은 점수에만 쓴다
-  const state = { todo: '안 감', making: '편지 오는 중', doing: '진행 중', graded: '채점 끝', done: '모두 끝' }[t.state];
+  const state = { todo: '시작 전', making: '의뢰서 오는 중', doing: '진행 중', graded: '채점 끝', done: '모두 끝' }[t.state];
   return html`<div class="pv-box" style="padding-top: 16px;">
     <span class="pv-tag">${t.customer}</span>
     <div class="app-actions" style="justify-content: space-between; margin-top: 4px;">

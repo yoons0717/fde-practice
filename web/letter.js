@@ -3,7 +3,7 @@ import { html } from './preact-htm.js';
 import { go, roundLabel, GameWindow, PixelButton, NotePaper } from './parts.js';
 
 export function Letter({ view }) {
-  return html`<${GameWindow} title=${view.retry ? '📮 재도전 의뢰' : '📮 새 의뢰'} status=${roundLabel(view)}>
+  return html`<${GameWindow} title=${view.retry ? '📮 재도전 의뢰서' : '📮 새 의뢰서'} status=${roundLabel(view)}>
     <div class="app-letter">
       <${NotePaper}>
         <div class="app-letter__from">
