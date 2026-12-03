@@ -1,4 +1,4 @@
-// 화면 여러 곳에서 쓰는 것: 서버 호출, 오류 알림, 자동 저장, 디자인 시스템 부품.
+// 화면 여러 곳에서 쓰는 것: 서버 호출, 오류 팝업, 자동 저장, 디자인 시스템 부품.
 import { html, useState, useEffect, useLayoutEffect, useRef } from './preact-htm.js';
 
 export const enc = encodeURIComponent;
@@ -21,23 +21,32 @@ export function resumeScreen(view) {
   return view.transcript.length ? 'talk' : view.hyp_empty ? 'letter' : 'hyp';
 }
 
-// ---------- 오류 알림 ----------
-let showNotice = () => {};
+// ---------- 오류 팝업 ----------
+// 오류는 모두 같은 팝업: 제목 · 문구 · 왼쪽 아래 작은 오류 코드 · [확인]. 코드는 서버가 붙이고, 화면에서만 나는 건 여기서 붙인다
+const ERROR_TITLE = {
+  'E-OFFLINE': '🔌 서버 연결 끊김', 'E-CLAUDE': '💬 Claude 응답 실패', 'E-BUSY': '⏳ 아직 처리 중', 'E-STATE': '📋 상태가 바뀌었어요',
+  'E-INPUT': '✏ 입력 확인', 'E-SERVER': '⚠ 서버 오류', 'E-REQUEST': '↻ 요청 오류', 'E-MIC': '🎤 음성 인식 멈춤',
+};
+let showError = () => {};
 
-export function Notice() {
-  const [msg, setMsg] = useState('');
-  showNotice = setMsg;
-  if (!msg) return null;
-  return html`<div class="app-notice" role="alert"><span>${msg}</span>
-    <button type="button" aria-label="알림 닫기" onClick=${() => setMsg('')}>✕</button></div>`;
+export function ErrorPopup() {
+  const [err, setErr] = useState(null);
+  showError = setErr;
+  const close = () => setErr(null);
+  return html`<${Dialog} open=${!!err} title=${err ? ERROR_TITLE[err.code] : ''} okLabel="확인" cancelLabel=${null} onOk=${close} onCancel=${close}
+      foot=${err && html`<span class="label app-muted">오류 코드 ${err.code}</span>`}>
+    ${err && html`<div>${err.msg}${err.hint && html`<div class="label app-muted">${err.hint}</div>`}</div>`}
+  </${Dialog}>`;
 }
 
-export function notify(msg) {
-  showNotice(msg);
+/** 오류 팝업을 띄운다. 빈 msg면 닫는다. hint는 문구 아래 작은 한 줄(무엇이 남아 있는지 등) */
+export function notify(msg, code = 'E-REQUEST', hint = '') {
+  showError(msg ? { msg, code, hint } : null);
 }
 
-/** 서버 호출은 이 함수 하나로. 실패하면 알림을 띄우고 예외를 던진다(입력한 내용은 화면이 그대로 둔다). */
-export async function api(method, path, body) {
+/** 서버 호출은 이 함수 하나로. 실패하면 오류 팝업을 띄우고 예외를 던진다(입력한 내용은 화면이 그대로 둔다).
+ *  hints: 오류 코드별 작은 한 줄. quiet: 화면이 따로 알리는 상태 코드(팝업을 띄우지 않는다). */
+export async function api(method, path, body, { hints = {}, quiet = [] } = {}) {
   let res;
   try {
     res = await fetch('/api/' + path, {
@@ -46,12 +55,13 @@ export async function api(method, path, body) {
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (e) {
-    notify('서버에 연결할 수 없어요. 터미널에서 ./fde web이 켜져 있는지 봐 주세요.');
+    notify('서버에 연결할 수 없어요. 터미널에서 ./fde web이 켜져 있는지 확인해 주세요.', 'E-OFFLINE', hints['E-OFFLINE']);
     throw e;
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    notify(data.error || '서버 오류');
+    const code = data.code || 'E-SERVER';
+    if (!quiet.includes(res.status)) notify(data.error || '서버에서 문제가 생겼어요.', code, hints[code]);
     throw Object.assign(new Error(data.error || String(res.status)), { status: res.status });
   }
   return data;
@@ -73,7 +83,7 @@ export function useAutosave(round, kind, initial) {
     if (t === saved.current) return;
     setStatus('저장 중…');
     try {
-      await api('PUT', path, { text: t });
+      await api('PUT', path, { text: t }, { hints: { 'E-OFFLINE': '쓰던 글은 이 창에 그대로 있어요.' } });
       saved.current = t;
       setStatus(latest.current === t ? '저장됨' : '…');
     } catch (e) {
@@ -121,14 +131,14 @@ const MENU = [['map', '#', '⌂ 마을'], ['dex', '#dex', '📖 도감']];
 
 /** 창과 그 위의 메뉴 탭(마을, 도감). here는 지금 있는 곳('map' | 'dex')이라 탭 색이 다르다.
  *  status는 제목 띠의 상태 꼬리표. scene=false면 바닥 풍경 띠를 뺀다(인터뷰·문제 정의서처럼 칸을 꽉 쓰는 화면). */
-export function GameWindow({ title, status, here, scene = true, children }) {
+export function GameWindow({ title, status, here, scene = true, bigTitle = false, children }) {
   return html`<nav class="app-menu" aria-label="메뉴">
     ${MENU.map(([key, href, label]) => html`<a href=${href} class=${here === key ? 'app-menu--here' : ''}
       aria-current=${here === key ? 'page' : undefined}>${label}</a>`)}
   </nav>
   <div class="pv-window app-window">
     <div class="pv-window__bar">
-      <span class="app-bar-left">${title}</span>
+      <span class=${'app-bar-left' + (bigTitle ? ' app-bar-left--big' : '')}>${title}</span>
       ${status && html`<span class="app-bar-right"><span class="app-chip">${status}</span></span>`}
     </div>
     <div class="pv-window__body">${children}</div>
@@ -166,7 +176,7 @@ export function SealCard({ back, label, next, selected, area, score, fact, how, 
   if (back) {
     return html`<button type="button" class=${'pv-seal pv-seal--back app-card-btn app-back' + (next ? ' app-back--next' : '')}
         disabled=${!next} onClick=${onClick}>
-      <span>${label}</span><span class="app-back__hint">${next ? '눌러서 뒤집기 ▶' : '차례를 기다려요'}</span></button>`;
+      <span>${label}</span><span class="app-back__hint">${next ? '눌러서 펼치기 ▶' : '차례를 기다려요'}</span></button>`;
   }
   return html`<button type="button" class=${'pv-seal app-card-btn' + (selected ? ' pv-seal--selected' : '') + (fresh ? ' app-flip' : '')}
       aria-pressed=${!!selected} onClick=${onClick}>
@@ -267,7 +277,7 @@ export function ChatList({ lines, name, waiting, head }) {
 
 /** 게임 창 모양 팝업. 되돌릴 수 없는 동작을 묻거나 한 번 읽을 쪽지를 보인다. 브라우저 <dialog>라 Esc로 닫히고 뒤 화면은 눌리지 않는다.
  *  cancelLabel=null이면 단추가 하나다(쪽지). */
-export function Dialog({ open, title, okLabel, cancelLabel = '취소', busy, onOk, onCancel, children }) {
+export function Dialog({ open, title, okLabel, cancelLabel = '취소', busy, onOk, onCancel, foot, children }) {
   const box = useRef();
   useEffect(() => {
     const d = box.current;
@@ -279,7 +289,8 @@ export function Dialog({ open, title, okLabel, cancelLabel = '취소', busy, onO
     <div class="pv-window__bar"><span>${title}</span></div>
     <div class="pv-window__body">
       ${children}
-      <div class="app-actions">
+      <div class="app-actions" style=${foot ? 'justify-content: space-between;' : ''}>
+        ${foot}
         ${cancelLabel && html`<${PixelButton} kind="ghost" disabled=${busy} onClick=${onCancel}>${cancelLabel}</${PixelButton}>`}
         <${PixelButton} busy=${busy} onClick=${onOk}>${okLabel}</${PixelButton}>
       </div>

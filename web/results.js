@@ -1,9 +1,9 @@
-// 결과 화면 네 개(봉인 공개, 성적표, 다시 보기, 첨삭). 모두 결과 API 하나로 그리고 위쪽 탭으로 오간다.
+// 결과 화면 네 개(봉인 공개, 결과지, 다시 보기, 첨삭). 모두 결과 API 하나로 그리고 위쪽 탭으로 오간다.
 import { html, useState, useEffect } from './preact-htm.js';
 import { api, enc, go, roundLabel, GameWindow, PixelButton, Stamp, NotePaper, SealCard, ReplayLine, MoreText } from './parts.js';
 import { shortName } from './talk.js';
 
-const TABS = [['reveal', '봉투 열기'], ['report', '성적표'], ['replay', '다시 보기'], ['redpen', '첨삭']];
+const TABS = [['reveal', '비밀 쪽지'], ['report', '결과지'], ['replay', '다시 보기'], ['redpen', '첨삭']];
 
 /** 첫 문장만. 카드 앞면에 정답을 한 줄로 보여줄 때 쓴다. */
 function firstSentence(text) {
@@ -13,6 +13,15 @@ function firstSentence(text) {
 
 function total(result) {
   return result.constraints.reduce((n, c) => n + Number(c.score), 0);
+}
+
+/** 비밀 쪽지를 다 펼친 뒤 화분 한 줄. 새싹이면 꽃까지 모자란 것만 말한다(꽃: 숨은 제약 2점 이상, 진짜 문제 ○) */
+function potLine(state, t, real) {
+  if (state === 'bloom') return '숨은 제약도, 진짜 문제도 잘 찾아서 꽃이 피었어요.';
+  const more = t < 2 ? `숨은 제약을 ${2 - t}개 더 찾` : '';
+  const deep = real !== '○' ? '진짜 문제를 끝까지 짚' : '';
+  if (!more && !deep) return '꽃은 숨은 제약 2점 이상, 진짜 문제 ○일 때 피어요.'; // 기록 줄과 결과 파일이 어긋난 경우
+  return `${more && deep ? `${more}고, ${deep}` : more || deep}으면 꽃이 피어요.`;
 }
 
 export function Results({ view, screen }) {
@@ -57,7 +66,6 @@ function Reveal({ view, result, tabs }) {
   const [week, setWeek] = useState(null);
   useEffect(() => { if (!view.retry) api('GET', 'week').then(setWeek).catch(() => {}); }, []);
   const pot = week && week.pots.find((p) => p.name === view.name && p.state !== 'empty');
-  const blooms = week ? week.pots.filter((p) => p.state === 'bloom').length : 0;
 
   function next() {
     const i = open() - 1;
@@ -65,19 +73,14 @@ function Reveal({ view, result, tabs }) {
     setFresh(i);
   }
 
-  return html`<${GameWindow} title=${`✉️ 봉투 열기 · ${roundLabel(view)}`}
-      status=${done ? `제약 ${total(result)} / 3 · 진짜 문제 ${rp.score} · 가설 ${result.hypothesis.score} (참고)`
-        : `카드 ${opened} / ${cs.length + 1}장 뒤집음`}>
+  return html`<${GameWindow} title=${`🔒 비밀 쪽지 · ${roundLabel(view)}`}>
     ${tabs}
     <div class="app-split">
       <div class="app-main">
-        ${done && pot && html`<${NotePaper} style="display: flex; gap: 12px; align-items: center;">
-          <img class="app-sprite" src=${`ds/sprites/pot-${pot.state}.svg`} alt="" width="44" height="44" />
-          <div>
-            <div class="title">${pot.state === 'bloom' ? '꽃이 피었어요' : '새싹이에요'}</div>
-            <div class="label app-muted">${pot.state === 'bloom'
-              ? `제약 ${total(result)} · 진짜 문제 ${rp.score} — 이번 주 화분에 꽃 한 송이가 늘었어요. (🌸 ${blooms} / 2)`
-              : `꽃은 숨은 제약 2점 이상, 진짜 문제 ○일 때 피어요. 이번엔 제약 ${total(result)} · 진짜 문제 ${rp.score}.`}</div>
+        ${done && pot && html`<${NotePaper} style="display: flex; gap: 8px; align-items: center; padding-top: 4px; padding-bottom: 4px;">
+          <img class="app-sprite" src=${`ds/sprites/pot-${pot.state}.svg`} alt="" width="22" height="26" />
+          <div style="min-width: 0;">
+            <span class="label app-muted">${potLine(pot.state, total(result), rp.score)}</span>
           </div>
         </${NotePaper}>`}
         <div class="app-cards">
@@ -106,8 +109,8 @@ function Reveal({ view, result, tabs }) {
       <div class=${'app-side' + (sel === null || sel === cs.length ? ' app-side--hint-first' : '')}>
         ${sel === null || sel === cs.length
           ? html`<div class="pv-box label app-muted">${done
-              ? '제약 카드를 누르면 여기에 근거와 드러난 순간이 나와요.'
-              : '노란 테두리 카드를 눌러 한 장씩 뒤집어요. 제약 셋을 뒤집으면 마지막으로 진짜 문제가 열려요.'}</div>`
+              ? '제약 쪽지를 누르면 여기에 근거와 드러난 순간이 나와요.'
+              : '제약 쪽지를 눌러 한 장씩 펼쳐요. 제약 셋을 펼치면 마지막으로 진짜 문제가 열려요.'}</div>`
           : html`<${CardDetail} c=${cs[sel]} i=${sel} transcript=${view.transcript} name=${name} />`}
       </div>
     </div>
@@ -132,7 +135,7 @@ function CardDetail({ c, i, transcript, name }) {
   </div>`;
 }
 
-// ---------- 성적표 ----------
+// ---------- 결과지 ----------
 const CLOSING = [['summary', '요약해서 맞는지 확인받았다'], ['done_criteria', '완료 기준을 합의했다'], ['next_step', '다음 단계를 합의했다']];
 const DOC_CHECKS = [['measurable', '완료 기준이 측정 가능하다'], ['out_of_scope', '안 하는 것을 적었다'], ['llm_wrong', 'LLM이 틀렸을 때를 적었다']];
 
@@ -153,7 +156,7 @@ function Checks({ title, items, values }) {
 
 function Report({ view, result, tabs }) {
   const count = (o) => Object.values(o).filter((v) => v && v.yes).length;
-  return html`<${GameWindow} title=${`📋 성적표 · ${roundLabel(view)}`}
+  return html`<${GameWindow} title=${`📋 결과지 · ${roundLabel(view)}`}
       status=${`마무리 ${count(result.closing)} / 3 · 문서 ${count(result.doc)} / 3`}>
     ${tabs}
     <${NotePaper}>
@@ -214,8 +217,13 @@ function Explain({ m }) {
   return html`<div class="title"><span class="pv-mark">${m.word}</span> 어려운 말</div>`;
 }
 
-const KINDS = [['open', '🔓 제약이 드러난 질문'], ['miss', '! 놓친 단서'], ['turn', '➜ 해결책으로 넘어감'],
-  ['multi', '2? 질문 여러 개'], ['jargon', '밑줄 어려운 말']];
+// 칩: 대화 줄에 붙는 표시를 그대로 앞에 보여준다
+const KINDS = [['open', '제약이 드러난 질문'], ['miss', '놓친 단서'], ['turn', '해결책으로 넘어감'],
+  ['multi', '질문 여러 개'], ['jargon', '어려운 말']];
+function KindMark({ k }) {
+  if (k === 'jargon') return html`<span class="pv-mark">밑줄</span>`;
+  return html`<span class=${`pv-pin pv-pin--${PIN[k][1]}`}>${PIN[k][0]}</span>`;
+}
 
 function Replay({ view, result, tabs }) {
   const t = view.transcript;
@@ -247,7 +255,7 @@ function Replay({ view, result, tabs }) {
     ${stops.length === 0 && !only && html`<div class="pv-box">표시할 순간이 없어요.</div>`}
     <div class="app-actions" style="justify-content: flex-start;">
       ${KINDS.map(([k, label]) => html`<${PixelButton} kind=${only === k ? 'tag' : 'ghost'} disabled=${!count(k)}
-        onClick=${() => setOnly(only === k ? null : k)}>${label} ${count(k)}</${PixelButton}>`)}
+        onClick=${() => setOnly(only === k ? null : k)}><${KindMark} k=${k} /> ${label} ${count(k)}</${PixelButton}>`)}
     </div>
     <div class="app-split">
       <div class="pv-box app-main app-replay-list">
@@ -305,7 +313,7 @@ function RedPen({ view, result, tabs }) {
   </div>`);
   const lost = wrong.filter((d) => !found.has(d));
 
-  return html`<${GameWindow} title=${`🖍 첨삭 · ${roundLabel(view)}`} status=${`칸이 틀린 문장 ${wrong.length}개`}>
+  return html`<${GameWindow} title=${`🖍 첨삭 · ${roundLabel(view)}`}>
     ${tabs}
     ${wrong.length === 0 && html`<div class="pv-box">칸을 모두 맞게 썼어요.</div>`}
     <${NotePaper} style="display: flex; flex-direction: column; gap: 8px;">${body}</${NotePaper}>

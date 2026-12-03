@@ -65,11 +65,16 @@ DOC_TEMPLATE = """# 문제 정의서
 
 
 class FdeError(Exception):
-    """사용자에게 그대로 보여줄 오류. 터미널은 찍고 끝내고, 웹은 화면에 띄운다."""
+    """사용자에게 그대로 보여줄 오류. 터미널은 찍고 끝내고, 웹은 팝업에 띄운다.
+    code는 웹 팝업 왼쪽 아래 오류 코드: E-CLAUDE(Claude 실패), E-STATE(의뢰 상태가 안 맞음), E-INPUT(입력이 비었거나 틀림), E-REQUEST(없는 의뢰·잘못된 요청)."""
+
+    def __init__(self, msg, code="E-STATE"):
+        super().__init__(msg)
+        self.code = code
 
 
-def die(msg):
-    raise FdeError(msg)
+def die(msg, code="E-STATE"):
+    raise FdeError(msg, code)
 
 
 def claude(prompt, system="지시를 정확히 따른다."):
@@ -81,11 +86,12 @@ def claude(prompt, system="지시를 정확히 따른다."):
     try:
         r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=ROOT, timeout=600, env=env)
     except subprocess.TimeoutExpired:
-        die("Claude가 10분 넘게 답하지 않아요. 다시 해 주세요.")
+        die("Claude가 10분 넘게 답하지 않았어요. 잠시 후 다시 해 주세요.", "E-CLAUDE")
     except FileNotFoundError:
-        die("claude 명령을 찾을 수 없어요. Claude Code가 설치돼 있는지 봐 주세요.")
+        die("Claude Code를 찾지 못했어요. 터미널에서 claude가 실행되는지 확인해 주세요.", "E-CLAUDE")
     if r.returncode:
-        die(f"claude 호출 실패: {r.stderr.strip() or r.stdout.strip()}")
+        print(f"claude 호출 실패: {r.stderr.strip() or r.stdout.strip()}", file=sys.stderr)  # 자세한 이유는 터미널에
+        die("Claude가 답하지 못했어요. 잠시 후 다시 해 주세요.", "E-CLAUDE")
     return r.stdout.strip()
 
 
@@ -96,7 +102,7 @@ def claude_json(prompt):
             return json.loads(out[out.index("{"): out.rindex("}") + 1])
         except ValueError:
             continue
-    die("Claude가 JSON을 제대로 안 줬어요. 다시 실행해 주세요.")
+    die("Claude 답을 읽지 못했어요. 다시 해 주세요.", "E-CLAUDE")
 
 
 def fill(template_name, **kw):
@@ -118,7 +124,7 @@ def topics():
 def topic_of(name):
     t = topics().get(name)
     if not t:
-        die(f"'{name}'은 주제.md에 없어요. 이름 칸을 그대로 써 주세요.")
+        die(f"'{name}'은 주제.md에 없어요. 이름 칸을 그대로 써 주세요.", "E-REQUEST")
     return t
 
 
@@ -135,7 +141,7 @@ def current(name):
 def load_seal(round_name):
     path = SEAL / f"{round_name}.json"
     if not path.exists():
-        die(f"'{round_name}' 의뢰가 아직 없어요.")
+        die("아직 받지 않은 의뢰예요.", "E-REQUEST")
     return json.loads(path.read_text())
 
 
@@ -230,9 +236,9 @@ def base_name(round_name):
 def check_open(round_name):
     """인터뷰와 글 저장은 채점을 시작하기 전에만 된다 (채점 근거에 봉인이 섞여 나올 수 있어서)."""
     if graded(base_name(round_name), round_name):
-        die("이 의뢰는 이미 채점까지 끝났어요.")
+        die("이미 채점이 끝난 의뢰예요.")
     if pending_file(round_name).exists():
-        die("채점을 시작한 의뢰라 고칠 수 없어요.")
+        die("채점을 시작해서 더는 고칠 수 없어요.")
 
 
 # ---------- new ----------
@@ -241,9 +247,9 @@ def make_round(name):
     round_name, retry_note = name, ""
     if (SEAL / f"{name}.json").exists():
         if (SEAL / f"{name}{RETRY}.json").exists():
-            die(f"{name}은 새 의뢰·재도전을 다 했어요.")
+            die("이 주제는 새 의뢰와 재도전을 모두 했어요.")
         if not graded(name, name):
-            die(f"{name}은 아직 채점 전이에요. 이어서 하려면 ./fde go {name}")
+            die("아직 채점 전인 의뢰가 있어요. 그 의뢰를 먼저 끝내 주세요.")
         round_name = name + RETRY
         prev = load_seal(name)
         retry_note = ("이건 같은 고객·요청의 두 번째 연습이다. customer와 request는 아래와 똑같이 쓰고, "
@@ -253,15 +259,14 @@ def make_round(name):
                       f"이전 연습 진짜 문제: {prev['real_problem']['fact']}")
     for old in (pending_file(round_name), result_file(round_name)):
         if old.exists():  # 지운 봉인으로 채점한 파일이 새 의뢰에 섞이지 않게
-            die(f"채점/{old.name}가 남아 있어요. 지운 의뢰의 채점이라서, 이 파일을 지운 다음 다시 ./fde new {name} 하세요.")
+            die(f"지운 의뢰의 채점 파일(채점/{old.name})이 남아 있어요. 그 파일을 지운 뒤 다시 받아 주세요.")
     if (TALK / f"{round_name}.md").exists():
         # 봉인만 지우고 다시 new 하면 옛 봉인으로 나눈 대화가 새 봉인에 이어 붙는다. 그걸 막는다.
-        die(f"대화/{round_name}.md가 남아 있어요. 지운 의뢰로 나눈 대화라서, "
-            f"이 파일을 지운 다음 다시 ./fde new {name} 하세요.")
+        die(f"지운 의뢰의 대화 파일(대화/{round_name}.md)이 남아 있어요. 그 파일을 지운 뒤 다시 받아 주세요.")
     seal = claude_json(fill("봉인.md", 고객=t["customer"], 주제=t["topic"],
                             유형=f"{t['week']}주차 · {WEEK_TYPE[t['week']]}", 재도전=retry_note))
     if len(seal.get("constraints", [])) != 3:
-        die("편지를 제대로 만들지 못했어요. 다시 해 주세요.")
+        die("의뢰서를 제대로 만들지 못했어요. 다시 해 주세요.", "E-CLAUDE")
     seal["week"] = t["week"]
     for d in (SEAL, HYP, DOC, TALK):
         d.mkdir(exist_ok=True)
@@ -272,7 +277,7 @@ def make_round(name):
 
 
 def cmd_new(name):
-    print("🫧 편지가 오는 중… (1분 안팎)")
+    print("🫧 의뢰서가 오는 중… (1분 안팎)")
     r = make_round(name)
     print(f"\n고객: {r['customer']}\n요청: \"{r['request']}\"\n")
     print(f"→ 가설/{r['round']}.md, 문제정의/{r['round']}.md 만들었어요. 가설부터 쓰고 ./fde go {name}")
@@ -321,17 +326,17 @@ def customer_reply(round_name, text):
     check_open(round_name)
     msg = one_block(text)
     if not msg:
-        die("할 말을 적어 주세요.")
+        die("질문을 입력해 주세요.", "E-INPUT")
     entries = talk_entries(round_name)
     seal = load_seal(round_name)
     prompt = "\n".join(entries + [f"나: {msg}"]) + "\n\n위 대화에 이어 고객의 다음 말만 출력해."
     reply = one_block(re.sub(r"^고객:\s*", "", claude(prompt, roleplay_system(seal))))
     if not reply:
-        die("고객 답이 비어 있어요. 다시 보내 주세요.")
+        die("고객 답이 비어 있어요. 다시 보내 주세요.", "E-CLAUDE")
     # 답을 기다리는 1분 사이 터미널과 웹이 같은 의뢰를 썼거나 채점을 시작했을 수 있다
     check_open(round_name)
     if talk_entries(round_name) != entries:
-        die("그 사이 다른 곳에서 대화가 바뀌었어요. 새로고침하고 다시 보내 주세요.")
+        die("다른 창에서 대화가 바뀌었어요. 새로고침한 뒤 다시 보내 주세요.")
     TALK.mkdir(exist_ok=True)  # 답을 받은 뒤에만 쓴다: 실패하면 내 말도 남지 않는다
     (TALK / f"{round_name}.md").write_text("\n\n".join(entries + [f"나: {msg}", f"고객: {reply}"]) + "\n")
     return reply
@@ -340,7 +345,7 @@ def customer_reply(round_name, text):
 def save_text(round_name, kind, text):
     folder = {"hyp": HYP, "doc": DOC}.get(kind)
     if folder is None:
-        die("저장할 수 없는 글이에요.")
+        die("저장할 수 없는 글이에요.", "E-INPUT")
     load_seal(round_name)  # 없는 의뢰면 여기서 멈춘다
     check_open(round_name)
     (folder / f"{round_name}.md").write_text(text)
@@ -349,7 +354,7 @@ def save_text(round_name, kind, text):
 def drop_round(round_name):
     """채점 전 의뢰를 지운다(봉인·가설·문제 정의서·대화). 봉인은 열지 않고 파일만 지운다. 기록.md는 그대로."""
     if not (SEAL / f"{round_name}.json").exists():
-        die("없는 의뢰예요.")
+        die("찾는 의뢰가 없어요.", "E-REQUEST")
     check_open(round_name)
     for folder, ext in ((TALK, "md"), (HYP, "md"), (DOC, "md"), (SEAL, "json")):  # 봉인은 마지막에: 중간에 멈춰도 진행 중으로 남는다
         (folder / f"{round_name}.{ext}").unlink(missing_ok=True)
@@ -403,7 +408,7 @@ def cmd_go(name):
         reply = customer_reply(round_name, msg)
         print(f"고객: {reply}\n")
     if not talk_entries(round_name):
-        die("대화가 없어서 저장하지 않았어요.")
+        die("대화가 없어서 저장하지 않았어요.", "E-INPUT")
     print(f"\n→ 대화/{round_name}.md 저장. 문제정의/{round_name}.md 쓰고 ./fde doc {name}")
 
 
@@ -451,15 +456,15 @@ def grade(round_name):
     """채점 3번 + 마무리 1번을 돌려 임시 파일에 두고 요약을 돌려준다. 임시 파일이 있으면 다시 돌리지 않는다."""
     name = base_name(round_name)
     if graded(name, round_name):
-        die("이 의뢰는 이미 채점했어요.")
+        die("이미 채점한 의뢰예요.")
     pending = pending_file(round_name)
     if "finds" not in (read_pending(round_name) if pending.exists() else {}):
         # 시작 표시만 있는 파일은 채점 중에 끊긴 것이라 다시 돌린다(웹은 같은 의뢰 채점을 한 번에 하나만 받는다)
         if not talk_entries(round_name):
-            die("인터뷰 기록이 없어요. 먼저 인터뷰를 해 주세요.")
+            die("인터뷰 기록이 없어요. 먼저 인터뷰를 해 주세요.", "E-INPUT")
         doc = read_or_empty(DOC / f"{round_name}.md")
         if doc in ("", DOC_TEMPLATE):
-            die(f"문제정의/{round_name}.md가 아직 비어 있어요.")
+            die("문제 정의서가 아직 비어 있어요.", "E-INPUT")
         seal = load_seal(round_name)
         ctx = dict(seal=json.dumps(seal, ensure_ascii=False, indent=2), transcript=numbered_transcript(round_name),
                    doc=doc, hypothesis=read_or_empty(HYP / f"{round_name}.md"))
@@ -471,7 +476,7 @@ def grade(round_name):
                 close = ex.submit(claude_json, fill("채점-마무리.md", **ctx))
                 finds, close = [f.result() for f in finds], close.result()
             if not well_formed(seal, finds, close):
-                die("채점 결과 모양이 이상해요. 다시 채점해 주세요.")
+                die("채점 결과를 제대로 받지 못했어요. 다시 채점해 주세요.", "E-CLAUDE")
         except BaseException:
             pending.unlink(missing_ok=True)  # 실패하면 다시 고칠 수 있게 푼다
             raise
@@ -517,7 +522,7 @@ def read_pending(round_name):
         return json.loads(pending.read_text())
     except ValueError:
         pending.unlink()
-        die("채점 임시 파일이 깨져서 지웠어요. 다시 채점해 주세요.")
+        die("채점 중간 기록이 깨져서 지웠어요. 다시 채점해 주세요.")
 
 
 def my_real_problem(doc):
@@ -532,10 +537,10 @@ def finalize(round_name, picks, fix):
     """갈린 항목을 picks({키: 값})로 정하고 기록.md, 대화 파일 끝, 결과 파일을 쓴 뒤 임시 파일을 지운다."""
     name = base_name(round_name)
     if graded(name, round_name):
-        die("이 의뢰는 이미 채점했어요.")
+        die("이미 채점한 의뢰예요.")
     pending = pending_file(round_name)
     if not pending.exists():
-        die("채점을 먼저 돌려 주세요.")
+        die("채점을 먼저 해 주세요.")
     pend = read_pending(round_name)
     if "finds" not in pend:
         die("채점이 아직 끝나지 않았어요.")
@@ -548,7 +553,7 @@ def finalize(round_name, picks, fix):
         else:
             value = norm(picks.get(key))
             if value not in choices:
-                die(f"{label}: {'/'.join(choices)} 중에서 골라 주세요.")
+                die(f"{label}: {'/'.join(choices)} 중에서 골라 주세요.", "E-INPUT")
             same = next((r for r in runs if norm(r["score"]) == value), {})
             run = {**same, "reason": "직접 판정", "short": "직접 판정"}
         chosen[key] = (value, run)
@@ -626,7 +631,7 @@ def ask(prompt):
 def cmd_doc(name):
     round_name = current(name)
     if graded(name, round_name):
-        die("이 의뢰는 이미 채점했어요.")
+        die("이미 채점한 의뢰예요.")
     if not pending_file(round_name).exists():
         print("🫧 채점 중… (숨은 제약·진짜 문제는 3번 채점해서 다수결, 1~2분)")
     g = grade(round_name)
@@ -744,7 +749,7 @@ if __name__ == "__main__":
         elif len(sys.argv) == 3 and sys.argv[1] in cmds:
             cmds[sys.argv[1]](sys.argv[2])
         else:
-            die("사용법: ./fde new|go|doc 이름   (이름은 주제.md 첫 칸)")
+            die("사용법: ./fde new|go|doc 이름   (이름은 주제.md 첫 칸)", "E-INPUT")
     except FdeError as e:
         sys.exit(f"🫧 {e}")
     except KeyboardInterrupt:  # 채점 임시 파일은 남아 있어 다음 doc 때 이어진다

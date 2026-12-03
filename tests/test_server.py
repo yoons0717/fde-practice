@@ -123,7 +123,7 @@ class ServerTest(unittest.TestCase):
         status, body = self.call("POST", "/api/rounds/테스트-학원/messages", {"text": "둘"})
         first.join()
         self.assertEqual(status, 409)
-        self.assertEqual(body["error"], "앞 요청을 처리하는 중이에요.")
+        self.assertEqual(body, {"error": "아직 앞의 일을 처리하고 있어요. 잠시만 기다려 주세요.", "code": "E-BUSY"})
         self.assertEqual(len(self.fde.transcript("테스트-학원")), 2)
 
     def test_concurrent_make_409(self):
@@ -229,7 +229,23 @@ class ServerTest(unittest.TestCase):
         self.make()
         self.fde.claude = lambda prompt, system="": 1 / 0
         status, body = self.call("POST", "/api/rounds/테스트-학원/messages", {"text": "안녕"})
-        self.assertEqual((status, body), (500, {"error": "서버 오류"}))
+        self.assertEqual((status, body), (500, {"error": "서버에서 문제가 생겼어요. ./fde web을 켠 터미널에 자세한 내용이 있어요.", "code": "E-SERVER"}))
+
+    def test_error_codes(self):
+        # 화면 팝업 왼쪽 아래에 보이는 오류 코드. 오류 응답마다 붙는다
+        self.assertEqual(self.call("POST", "/api/rounds", {"name": "없는-주제"})[1]["code"], "E-REQUEST")
+        status, body = self.call("GET", "/api/rounds/없는-주제")
+        self.assertEqual((status, body), (400, {"error": "찾는 의뢰가 없어요.", "code": "E-REQUEST"}))
+        self.assertEqual(self.call("GET", "/api/nope")[1]["code"], "E-REQUEST")
+        self.make()
+        self.assertEqual(self.call("GET", "/api/rounds/테스트-학원/result")[1]["code"], "E-STATE")
+        self.assertEqual(self.call("POST", "/api/rounds/테스트-학원/messages", {"text": "  "})[1]["code"], "E-INPUT")
+        def fail(*a, **k):
+            raise self.fde.FdeError("Claude가 답하지 못했어요. 잠시 후 다시 해 주세요.", "E-CLAUDE")
+        self.fde.claude = fail
+        self.assertEqual(self.call("POST", "/api/rounds/테스트-학원/messages", {"text": "안녕"})[1]["code"], "E-CLAUDE")
+        self.fde.claude = lambda prompt, system="": 1 / 0
+        self.assertEqual(self.call("POST", "/api/rounds/테스트-학원/messages", {"text": "안녕"})[1]["code"], "E-SERVER")
 
     def test_static_only_inside_web(self):
         status, page = self.call("GET", "/")

@@ -12,7 +12,10 @@ body { margin: 0; background: var(--sky); }
 .app-split { display: flex; gap: var(--space-3); align-items: flex-start; }
 .app-main { flex: 1.4 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .app-side { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-@media (max-width: 720px) { .app-split { flex-direction: column; align-items: stretch; } }
+@media (max-width: 720px) {
+  .app-split { flex-direction: column; align-items: stretch; }
+  .app-split > .app-main, .app-split > .app-side { flex: none; } /* 한 칸일 땐 내용 높이대로. 두 칸용 flex가 남으면 스크롤 칸(다시 보기 목록)이 0까지 줄어든다 */
+}
 
 .app-row { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: var(--border-thin) dotted var(--bar); flex-wrap: wrap; }
 .app-row:last-child { border-bottom: 0; }
@@ -20,11 +23,6 @@ body { margin: 0; background: var(--sky); }
 .app-tabs { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .app-actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; align-items: center; }
 
-/* 오류 알림: 화면 맨 위 한 줄 */
-.app-notice { position: sticky; top: 0; z-index: 10; display: flex; gap: var(--space-2); align-items: center; justify-content: space-between;
-  background: var(--fail-bg); color: var(--fail); border: var(--border-card) solid var(--fail); border-radius: var(--radius-card);
-  padding: var(--space-2) var(--space-3); margin: 0 auto var(--space-3); width: 100%; max-width: 1100px; box-sizing: border-box; }
-.app-notice button { font: inherit; background: none; border: 0; color: inherit; cursor: pointer; }
 
 /* 글상자: 쓰는 만큼 늘어나다가 화면 높이를 넘으면 안에서 스크롤 */
 .app-text { display: block; width: 100%; box-sizing: border-box; font: inherit; color: var(--ink); background: var(--card);
@@ -59,9 +57,9 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 @media (max-width: 720px) { .app-cards { grid-template-columns: minmax(0, 1fr); } }
 .app-card-btn { font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.app-toc { display: flex; gap: var(--space-1); overflow-x: auto; padding-bottom: 2px; }
+.app-toc { display: flex; flex-wrap: wrap; gap: var(--space-2); } /* 넘치면 줄을 바꾼다: 가로로 숨기면 있는 줄 모른다 */
 .app-toc button { white-space: nowrap; }
-.app-toc button { font: inherit; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; background: var(--bar); border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 0 var(--space-2); cursor: pointer; color: var(--ink); }
+.app-toc button { font: inherit; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; background: var(--bar); border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 4px var(--space-2); cursor: pointer; color: var(--ink); }
 .app-sprite { image-rendering: pixelated; }
 
 /* 마을 지도: 창 폭에 맞춰 줄어든다. 구역 넷 = 주차 넷 */
@@ -82,7 +80,7 @@ textarea.app-text:read-only { background: var(--ground); }
 
 /* 공책 글상자: 뒤에 그린 글이 보이고, 위 글상자는 커서와 입력만 맡는다 */
 .app-note { position: relative; }
-.app-note .app-text { scrollbar-gutter: stable; } /* 스크롤 막대가 생겨도 두 겹의 줄바꿈이 같게 */
+.app-note .app-text { scrollbar-gutter: stable; line-height: 30px; } /* 스크롤 막대가 생겨도 두 겹의 줄바꿈이 같게. 줄 간격은 두 겹이 같은 값이어야 글자가 어긋나지 않는다 */
 .app-note__back { position: absolute; inset: 0; min-height: 0; max-height: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; pointer-events: none; resize: none; }
 .app-note__hint { color: var(--pencil); opacity: .6; }
 .app-note__head { background: var(--bar); color: var(--ink); border-radius: var(--radius-pin); }
@@ -114,6 +112,9 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-chip { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; background: var(--bar); color: var(--ink);
   border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 0 var(--space-2); white-space: nowrap; }
 .app-request { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; color: var(--ink); margin-top: var(--space-1); }
+/* 주차 화분 칸: 제목·목표·화분 사이와 위아래에 숨 쉬는 틈 */
+.pv-paper:has(> .pv-pots) { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); padding-bottom: var(--space-3); }
+.pv-paper:has(> .pv-pots) > .pv-pots { margin-top: var(--space-1); }
 
 /* 팝업: 가운데 작은 게임 창, 뒤는 어둡게. 신중히 고르는 순간이라 효과 없이 바로 뜬다 */
 .app-dialog { padding: 0; width: min(420px, calc(100vw - 32px)); color: var(--ink); }
@@ -134,14 +135,19 @@ textarea.app-text:read-only { background: var(--ground); }
 /* 좁은 화면에서 보조 칸의 안내를 본문 위로 */
 @media (max-width: 720px) { .app-side--hint-first { order: -1; } }
 
+/* 제출 칸: 문서 옆 아래, 점선 아래에 한 묶음. 버튼은 제출 하나만, 나머지는 글로 */
+.app-submit { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: var(--border-thin) dotted var(--line); }
+.app-submit__warn { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; color: var(--partial); }
+.app-back-link { align-self: flex-start; }
+
 /* 화면 안 안내 한 줄(오류가 아닌 것) */
 .app-hint { background: var(--partial-bg); color: var(--partial); border: var(--border-thin) solid var(--partial);
   border-radius: var(--radius-tag); padding: var(--space-1) var(--space-2); font-family: var(--font-pixel-body); font-size: 14px; line-height: 20px; }
 
-/* 대화 기록 인용: 올리면 "인용" 표시 */
+/* 대화 기록 넣기: 올리면 "넣기" 표시 */
 .app-quote .pv-line { position: relative; background: none; } /* 단추 기본 회색 빼기 */
 .app-quote .pv-line:hover, .app-quote .pv-line:focus-visible { background: var(--pass-bg); }
-.app-quote .pv-line:hover::after { content: "＋ 인용"; position: absolute; right: 6px; top: 4px; font-family: var(--font-pixel); font-size: 11px; color: var(--pass); }
+.app-quote .pv-line:hover::after { content: "＋ 넣기"; position: absolute; right: 6px; top: 4px; font-family: var(--font-pixel); font-size: 11px; color: var(--pass); }
 
 /* 편지 */
 .app-letter { max-width: 640px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-3); }
@@ -169,15 +175,21 @@ textarea.app-text:read-only { background: var(--ground); }
 /* 빈 곳(시안 4): 창 바닥 마을 풍경 띠, 창 밖 하늘의 구름, 짧은 화면의 큰 그림. 빈 곳이 "땅"과 "하늘"이 된다 */
 .app-scene { flex: 0 0 auto; height: 64px; display: flex; align-items: flex-end; justify-content: space-around; padding: 0 var(--space-5);
   background: var(--grass); border-top: var(--border-window) solid var(--paper-rule); }
-.app { position: relative; overflow-x: clip; } /* 구름이 옆으로 삐져나가 가로 스크롤이 생기지 않게. hidden이면 맨 위 알림의 sticky가 깨진다 */
+.app { position: relative; overflow-x: clip; } /* 구름이 옆으로 삐져나가 가로 스크롤이 생기지 않게 */
 .app-cloud { position: absolute; image-rendering: pixelated; z-index: 0; pointer-events: none; }
-.app > .pv-window, .app > .app-notice { position: relative; z-index: 1; }
+.app > .app-window { position: relative; z-index: 1; } /* 오류 팝업(dialog.pv-window)도 .app 바로 아래라, 창에만 걸어야 팝업이 화면 가운데 고정된다 */
 .app-hero { display: flex; justify-content: center; margin-top: auto; margin-bottom: calc(-1 * var(--space-3)); } /* 바닥 띠 위에 선다 */
 @media (max-width: 720px) {
   .app-cloud { display: none; } /* 좁은 화면은 창 밖 여백이 없다 */
   .app-hero img { width: 96px; height: 96px; } /* 고양이 12×12 칸 ×8 */
   .app-scene img:nth-child(n+6) { display: none; } /* 좁은 띠엔 다섯 개만 */
 }
+
+/* 쪽지 팝업 레이블: 본문 크기 꼬리표로, 내용과 구분 */
+.app-label-tag { font-family: var(--font-pixel-body); font-size: 14px; line-height: 22px; padding: 0 8px; }
+
+/* 제목 띠 글씨를 본문 크기(14px)로: 인터뷰 화면처럼 제목이 곧 고객·요청인 곳 */
+.app-bar-left--big { font-family: var(--font-pixel-body); font-size: 14px; line-height: 20px; }
 
 /* 메뉴(시안 B): 창 오른쪽 위에 붙은 폴더 탭. 지금 있는 곳은 민트색 */
 .app-menu { display: flex; justify-content: flex-end; gap: 6px; width: 100%; max-width: 1100px; margin: 0 auto calc(-1 * var(--border-window));
@@ -194,3 +206,6 @@ textarea.app-text:read-only { background: var(--ground); }
 /* 다시 보기 대화 목록: 창 안에 맞춰 칸 안에서 스크롤(바닥 띠에 가리지 않게) */
 .app-replay-list { gap: 2px; max-height: min(70vh, 720px); overflow-y: auto; }
 @media (min-width: 721px) { .app-replay-list { max-height: calc(100vh - 340px); } }
+
+/* 마을 지도: 넓은 화면에서는 창 높이에 맞춰 늘려, 지도 아래 빈 띠가 남지 않게 */
+@media (min-width: 721px) { .app-map { aspect-ratio: auto; height: clamp(360px, calc(100vh - 260px), 640px); } }

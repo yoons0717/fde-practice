@@ -47,7 +47,7 @@ def make_handler(fde):
     def check_round(round_name):
         name = fde.base_name(round_name)
         if name not in fde.topics():
-            raise fde.FdeError("없는 의뢰예요.")
+            raise fde.FdeError("찾는 의뢰가 없어요.", "E-REQUEST")
         return round_name
 
     def one_at_a_time(round_name, fn):
@@ -65,7 +65,7 @@ def make_handler(fde):
     def text_of(body, key):
         value = body.get(key, "")
         if not isinstance(value, str):
-            raise fde.FdeError("요청 모양이 이상해요.")
+            raise fde.FdeError("요청을 읽지 못했어요. 새로고침해 주세요.", "E-REQUEST")
         return value
 
     def api(method, parts, body):
@@ -110,6 +110,10 @@ def make_handler(fde):
         def log_message(self, *args):
             pass  # 요청마다 터미널에 찍지 않는다
 
+        def fail(self, status, msg, code):
+            # 화면은 오류를 팝업으로 띄우고 code를 작게 보여 준다
+            self.send(status, {"error": msg, "code": code})
+
         def send(self, status, data, ctype="application/json; charset=utf-8"):
             if ctype.startswith("application/json"):
                 data = json.dumps(data, ensure_ascii=False).encode()
@@ -124,9 +128,9 @@ def make_handler(fde):
             # 브라우저에 열린 다른 사이트가 이 서버를 부르지 못하게: 주소 이름과 JSON 요청만 받는다
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0]
             if host not in ("127.0.0.1", "localhost"):
-                return self.send(400, {"error": "이 컴퓨터의 브라우저에서만 쓸 수 있어요."})
+                return self.fail(400, "이 컴퓨터의 브라우저에서만 쓸 수 있어요.", "E-REQUEST")
             if method != "GET" and not (self.headers.get("Content-Type") or "").startswith("application/json"):
-                return self.send(400, {"error": "요청 모양이 이상해요."})
+                return self.fail(400, "요청을 읽지 못했어요. 새로고침해 주세요.", "E-REQUEST")
             path = urllib.parse.urlsplit(self.path).path
             parts = [urllib.parse.unquote(p) for p in path.split("/")[2:]]
             try:
@@ -137,18 +141,18 @@ def make_handler(fde):
                 if not isinstance(body, dict):
                     raise ValueError
             except ValueError:
-                return self.send(400, {"error": "요청 모양이 이상해요."})
+                return self.fail(400, "요청을 읽지 못했어요. 새로고침해 주세요.", "E-REQUEST")
             try:
                 out = api(method, parts, body)
             except fde.FdeError as e:
-                return self.send(400, {"error": str(e)})
+                return self.fail(400, str(e), e.code)
             except Busy:
-                return self.send(409, {"error": "앞 요청을 처리하는 중이에요."})
+                return self.fail(409, "아직 앞의 일을 처리하고 있어요. 잠시만 기다려 주세요.", "E-BUSY")
             except Exception:
                 traceback.print_exc()
-                return self.send(500, {"error": "서버 오류"})
+                return self.fail(500, "서버에서 문제가 생겼어요. ./fde web을 켠 터미널에 자세한 내용이 있어요.", "E-SERVER")
             if out is None:
-                return self.send(404, {"error": "없는 요청이에요."})
+                return self.fail(404, "없는 요청이에요.", "E-REQUEST")
             self.send(200, out)
 
         def serve_file(self):
@@ -174,7 +178,7 @@ def make_handler(fde):
 
         def api_only(self, method):
             if not self.path.startswith("/api/"):
-                return self.send(404, {"error": "없는 요청이에요."})
+                return self.fail(404, "없는 요청이에요.", "E-REQUEST")
             self.handle_api(method)
 
     return Handler

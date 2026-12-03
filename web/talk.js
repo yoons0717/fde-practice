@@ -22,7 +22,7 @@ function Mic({ onText, disabled }) {
     const r = new Recognition();
     r.lang = 'ko-KR';
     r.onresult = (e) => onText([...e.results].map((x) => x[0].transcript).join(' '));
-    r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') notify('음성 인식이 멈췄어요. 다시 눌러 주세요.'); };
+    r.onerror = (e) => { if (e.error !== 'no-speech' && e.error !== 'aborted') notify('음성 인식이 멈췄어요. 다시 눌러 주세요.', 'E-MIC'); };
     r.onend = () => setOn(false);
     rec.current = r;
     r.start();
@@ -58,11 +58,10 @@ export function Talk({ view }) {
     if (!text || sending) return;
     setSending(text);
     try {
-      const r = await api('POST', `rounds/${enc(view.round)}/messages`, { text });
+      const r = await api('POST', `rounds/${enc(view.round)}/messages`, { text }, { hints: { 'E-CLAUDE': '보낸 질문은 입력칸에 그대로 있어요.' } });
       setLines(r.transcript);
       setDraft('');
       if (input.current) input.current.style.height = '';
-      notify('');
     } catch {
       // 실패하면 입력칸의 글을 그대로 둔다
     } finally {
@@ -96,12 +95,12 @@ export function Talk({ view }) {
 
   const shown = sending ? [...lines, { who: 'me', text: sending, turn: null }] : lines;
 
-  return html`<${GameWindow} title=${`🏫 ${view.customer} · "${view.request}"`} scene=${false}>
-    ${view.prev && html`<${Dialog} open=${note} title="📝 지난 의뢰에서 남긴 쪽지" okLabel="인터뷰 시작 →" cancelLabel=${null}
+  return html`<${GameWindow} title=${`🏫 ${view.customer} · "${view.request}"`} scene=${false} bigTitle>
+    ${view.prev && html`<${Dialog} open=${note} title="📝 지난 의뢰에서 남긴 메모" okLabel="인터뷰 시작 →" cancelLabel=${null}
         onOk=${() => setNote(false)} onCancel=${() => setNote(false)}>
-      <${NotePaper}>
-        <div class="label app-muted">놓친 영역</div><div>${view.prev.missed || '없음'}</div>
-        <div class="label app-muted" style="margin-top: 6px;">이번 의뢰에서 고칠 것</div><div>${view.prev.fix || '없음'}</div>
+      <${NotePaper} style="display: flex; flex-direction: column; gap: 6px; padding-top: 12px; padding-bottom: 12px;">
+        <div><span class="pv-seal__area app-label-tag">놓친 영역</span></div><div>${view.prev.missed || '없음'}</div>
+        <div style="margin-top: 10px;"><span class="pv-seal__area app-label-tag">이번 의뢰에서 고칠 것</span></div><div>${view.prev.fix || '없음'}</div>
       </${NotePaper}>
       <div class="label app-muted">인터뷰 중에는 다시 안 보여요. 지금 한 번 읽고 시작해요.</div>
     </${Dialog}>`}
@@ -112,9 +111,9 @@ export function Talk({ view }) {
           <img class="app-sprite" src="ds/sprites/cat-customer.svg" alt="" width="40" height="40" />
           <span class="pv-tag">${name}</span>`} />
         <div class="app-actions" style="flex-wrap: wrap;">
-          <label for="ask" class="app-sr">고객에게 할 말</label>
+          <label for="ask" class="app-sr">질문</label>
           <textarea id="ask" ref=${input} rows="1" class="app-input" value=${draft} disabled=${!!sending}
-            placeholder="고객에게 할 말" title="엔터 = 보내기, Shift+엔터 = 줄바꿈"
+            placeholder="질문을 입력하세요"
             onInput=${(e) => { setDraft(e.target.value); grow(e.target); }} onKeyDown=${onKey}></textarea>
           <${Mic} disabled=${!!sending} onText=${(t) => setDraft((d) => (d ? d + ' ' : '') + t)} />
           <${PixelButton} kind="tag" busy=${!!sending} disabled=${!draft.trim()} onClick=${send}>보내기</${PixelButton}>
@@ -135,7 +134,7 @@ export function Talk({ view }) {
         </div>
         <div class="app-actions" style="justify-content: space-between;">
           <span class="label app-muted">${doc.status}</span>
-          <${PixelButton} kind="ghost" busy=${leaving} onClick=${finish}>인터뷰 마치기 → 다듬고 제출</${PixelButton}>
+          <${PixelButton} kind="ghost" busy=${leaving} onClick=${finish}>인터뷰 마치기 →</${PixelButton}>
         </div>
       </div>
     </div>

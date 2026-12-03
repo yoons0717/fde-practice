@@ -8,16 +8,15 @@ export function Dex() {
   const [data, setData] = useState(null);
   const [sel, setSel] = useState(null);
   useEffect(() => {
-    Promise.all([api('GET', 'dex'), api('GET', 'week')]).then(([dex, week]) => setData({ dex, week })).catch(() => {});
+    api('GET', 'dex').then((dex) => setData({ dex })).catch(() => {});
   }, []);
   if (!data) return html`<${GameWindow} title="📖 도감" here="dex" />`;
-  const { dex, week } = data;
+  const { dex } = data;
   const met = dex.topics.filter((t) => t.last);
-  const blooms = week.pots.filter((p) => p.state === 'bloom').length;
   const n = dex.rows.length;
   const picked = dex.topics.find((t) => t.name === sel);
 
-  return html`<${GameWindow} title=${`📖 다녀온 곳 ${met.length} / ${dex.topics.length}`} status=${`${week.week}주차 · 화분 ${blooms}송이`} here="dex">
+  return html`<${GameWindow} title=${`📖 다녀온 곳 ${met.length} / ${dex.topics.length}`} here="dex">
     <div class="app-dex">
       ${dex.topics.map((t) => t.last
         ? html`<button type="button" class=${'pv-box app-dex__tile app-card-btn' + (sel === t.name ? ' pv-seal--selected' : '')}
@@ -26,7 +25,7 @@ export function Dex() {
             <span class="label">${t.customer}</span><span class="caption">진짜 문제 ${t.last['진짜']}</span></button>`
         : html`<div class="pv-box app-dex__tile app-dex__tile--empty">
             <img class="app-sprite" src="ds/sprites/house-locked.svg" alt="" width="50" height="35" />
-            <span class="label">${t.customer}</span><span class="caption">${t.week}주차 · 아직</span></div>`)}
+            <span class="label">${t.customer}</span><span class="caption">${t.week}주차 · 시작 전</span></div>`)}
     </div>
     ${picked && html`<div class="pv-box app-actions" style="justify-content: flex-start;">
       <b>${picked.customer}</b><span class="label app-muted">${picked.topic}</span>

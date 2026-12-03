@@ -1,4 +1,4 @@
-// 의뢰 편지: 의뢰를 만든 직후와, 가설이 처음 양식 그대로인 의뢰를 열 때 보인다.
+// 의뢰서: 의뢰를 만든 직후와, 가설이 처음 양식 그대로인 의뢰를 열 때 보인다.
 import { html } from './preact-htm.js';
 import { go, roundLabel, GameWindow, PixelButton, NotePaper } from './parts.js';
 
@@ -12,12 +12,8 @@ export function Letter({ view }) {
           <span class="app-letter__stamp" aria-hidden="true"><img class="app-sprite" src="ds/sprites/house-open.svg" alt="" width="40" height="28" /></span>
         </div>
         <p class="app-letter__request">"${view.request}"</p>
-        <span class="pv-paper__hint app-letter__seal">— 봉투 안에 뭔가 더 들어 있는 것 같다 🔒 (채점 후 열림)</span>
+        <span class="pv-paper__hint app-letter__seal">— 고객이 말하지 않은 비밀 쪽지가 있어요. 채점 후에 열려요 🔒</span>
       </${NotePaper}>
-      ${view.prev && html`<div class="pv-box">
-        <div class="label app-muted">지난 의뢰에서 놓친 영역</div>${view.prev.missed || '없음'}
-        <div class="label app-muted" style="margin-top: 6px;">이번 의뢰에서 고칠 것</div>${view.prev.fix || '없음'}
-      </div>`}
       <div class="app-actions">
         <${PixelButton} onClick=${() => go(view.round, 'hyp')}>가설 쓰러 가기 →</${PixelButton}>
       </div>
