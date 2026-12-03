@@ -115,12 +115,9 @@ textarea.app-text:read-only { background: var(--ground); }
   border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 0 var(--space-2); white-space: nowrap; }
 .app-request { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; color: var(--ink); margin-top: var(--space-1); }
 
-/* 팝업: 가운데 작은 게임 창, 뒤는 어둡게 */
+/* 팝업: 가운데 작은 게임 창, 뒤는 어둡게. 신중히 고르는 순간이라 효과 없이 바로 뜬다 */
 .app-dialog { padding: 0; width: min(420px, calc(100vw - 32px)); color: var(--ink); }
 .app-dialog::backdrop { background: rgb(61 85 102 / .45); } /* --ink. ::backdrop은 변수를 못 받는 브라우저가 있어 값으로 */
-.app-dialog[open] { animation: app-pop .2s steps(2); }
-@keyframes app-pop { from { transform: scale(.9); } to { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .app-dialog[open] { animation: none; } }
 
 /* 9px 글씨(집 이름, 화분, 카드 짧은 이유)는 읽기 힘들어 11px로. 도트 글꼴은 정해진 크기만 쓴다(설계 문서 디자인 기준) */
 .pv .caption, .pv-pot, .pv-seal__how { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; }

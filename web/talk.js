@@ -9,16 +9,6 @@ export function shortName(customer) {
   return [...customer].length <= 12 ? customer : '고객';
 }
 
-function useMinutes() {
-  const [start] = useState(Date.now());
-  const [, tick] = useState(0);
-  useEffect(() => {
-    const t = setInterval(() => tick((n) => n + 1), 15000);
-    return () => clearInterval(t);
-  }, []);
-  return Math.floor((Date.now() - start) / 60000);
-}
-
 function Mic({ onText, disabled }) {
   const [on, setOn] = useState(false);
   const [told, setTold] = useState(false);
@@ -60,7 +50,6 @@ export function Talk({ view }) {
   });
   const [leaving, setLeaving] = useState(false);
   const doc = useAutosave(view.round, 'doc', view.doc);
-  const minutes = useMinutes();
   const input = useRef();
   const name = shortName(view.customer);
 
@@ -107,7 +96,7 @@ export function Talk({ view }) {
 
   const shown = sending ? [...lines, { who: 'me', text: sending, turn: null }] : lines;
 
-  return html`<${GameWindow} title=${`🏫 ${view.customer} · "${view.request}"`} status=${`⏱ ${minutes}분`} scene=${false}>
+  return html`<${GameWindow} title=${`🏫 ${view.customer} · "${view.request}"`} scene=${false}>
     ${view.prev && html`<${Dialog} open=${note} title="📝 지난 의뢰에서 남긴 쪽지" okLabel="인터뷰 시작 →" cancelLabel=${null}
         onOk=${() => setNote(false)} onCancel=${() => setNote(false)}>
       <${NotePaper}>

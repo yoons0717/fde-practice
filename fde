@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """FDE 고객 인터뷰 연습. 사용법은 README.md."""
-import json, os, re, shutil, subprocess, sys, textwrap, datetime, time
+import json, os, re, shutil, subprocess, sys, textwrap, datetime
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -391,7 +391,6 @@ def cmd_go(name):
         print("\n이어서 말하세요. 끝내려면 '끝'만 입력. (처음부터 하려면 '끝' 후 대화 파일을 지우고 다시)\n")
     else:
         print("\n먼저 말을 거세요. 끝내려면 '끝'만 입력.\n")
-    started = time.monotonic()  # 이어하기면 이번 실행부터 다시 센다
     while True:
         try:
             msg = input("나: ").strip()
@@ -402,8 +401,7 @@ def cmd_go(name):
         if msg == "끝":
             break
         reply = customer_reply(round_name, msg)
-        minutes = int((time.monotonic() - started) // 60)
-        print(f"고객: {reply}\n  [{minutes}분]\n")
+        print(f"고객: {reply}\n")
     if not talk_entries(round_name):
         die("대화가 없어서 저장하지 않았어요.")
     print(f"\n→ 대화/{round_name}.md 저장. 문제정의/{round_name}.md 쓰고 ./fde doc {name}")
