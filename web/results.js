@@ -155,9 +155,7 @@ function Checks({ title, items, values }) {
 }
 
 function Report({ view, result, tabs }) {
-  const count = (o) => Object.values(o).filter((v) => v && v.yes).length;
-  return html`<${GameWindow} title=${`📋 결과지 · ${roundLabel(view)}`}
-      status=${`마무리 ${count(result.closing)} / 3 · 문서 ${count(result.doc)} / 3`}>
+  return html`<${GameWindow} title=${`📋 결과지 · ${roundLabel(view)}`}>
     ${tabs}
     <${NotePaper}>
       <div class="title">다음 의뢰에서 고칠 것</div>
@@ -231,7 +229,6 @@ function Replay({ view, result, tabs }) {
   const [sel, setSel] = useState(null);
   const [only, setOnly] = useState(null); // 칩으로 고른 표시 종류
   const name = shortName(view.customer);
-  const mine = t.filter((l) => l.who === 'me').length;
   const has = (i, k) => marks[i].some((m) => m.type === k);
   const count = (k) => marks.filter((ms) => ms.some((m) => m.type === k)).length;
   // ◀ ▶로 오가는 줄: 칩을 골랐으면 그 종류만
@@ -250,7 +247,7 @@ function Replay({ view, result, tabs }) {
   }
 
   const at = stops.indexOf(sel);
-  return html`<${GameWindow} title=${`🔁 다시 보기 · ${roundLabel(view)}`} status=${`내 발언 ${mine}`}>
+  return html`<${GameWindow} title=${`🔁 다시 보기 · ${roundLabel(view)}`}>
     ${tabs}
     ${stops.length === 0 && !only && html`<div class="pv-box">표시할 순간이 없어요.</div>`}
     <div class="app-actions" style="justify-content: flex-start;">
