@@ -113,12 +113,12 @@ export function useAutosave(round, kind, initial) {
 }
 
 // ---------- 부품 (디자인 시스템 "파스텔 마을"과 같은 이름) ----------
-/** 창. status는 상태 꼬리표로(링크와 구분), home=false면 마을 링크를 뺀다(마을 화면). */
-export function GameWindow({ title, status, home = true, children }) {
+/** 창. status는 상태 꼬리표로(링크와 구분). home=false면 마을 링크, dex=false면 도감 링크를 뺀다(그 화면 자신). */
+export function GameWindow({ title, status, home = true, dex = true, children }) {
   return html`<div class="pv-window app-window">
     <div class="pv-window__bar">
       <span class="app-bar-left">${title}</span>
-      <span class="app-bar-right">${status && html`<span class="app-chip">${status}</span>`}<a class="app-home" href="#dex">📖 도감</a>${home && html`<a class="app-home" href="#">⌂ 마을</a>`}</span>
+      <span class="app-bar-right">${status && html`<span class="app-chip">${status}</span>`}${dex && html`<a class="app-home" href="#dex">📖 도감</a>`}${home && html`<a class="app-home" href="#">⌂ 마을</a>`}</span>
     </div>
     <div class="pv-window__body">${children}</div>
   </div>`;
