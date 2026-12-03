@@ -114,6 +114,7 @@ export function VillageMap() {
   if (!data) return html`<${GameWindow} title="🗓 마을" here="map" />`;
   const { topics, week, dex } = data;
   const left = week.pots.filter((p) => p.state === 'empty').length;
+  const blooms = week.pots.filter((p) => p.state === 'bloom').length; // 채점 기준은 봉투를 다 열었을 때 보여준다
   const t = topics.find((x) => x.name === sel);
   const last = (name) => (dex.topics.find((d) => d.name === name) || {}).last;
   const byWeek = (w) => topics.filter((x) => x.week === w);
@@ -146,8 +147,11 @@ export function VillageMap() {
       <div class="app-side">
         ${t && html`<${TopicCard} key=${t.name} t=${t} last=${last(t.name)} make=${make} refresh=${refresh} />`}
         <${NotePaper}>
-          <div class="title">📌 ${week.week}주차 화분</div>
-          <div class="label">새 의뢰 셋 중 꽃 두 송이(제약 2점 이상 + 진짜 문제 ○)면 이번 주 통과</div>
+          <div class="app-actions" style="justify-content: space-between;">
+            <div class="title">📌 ${week.week}주차 화분</div>
+            <span class="app-chip">🌸 ${blooms} / 2${blooms >= 2 ? ' · 목표 달성' : ''}</span>
+          </div>
+          <div class="label">이번 주 목표: 꽃 두 송이</div>
           <div class="pv-pots" style="margin-top: 6px;">
             ${week.pots.map((p) => html`<span class=${'pv-pot' + (p.state === 'empty' ? ' pv-pot--empty' : '')}>
               <img src=${SPRITE + POT[p.state][0] + '.svg'} alt=${POT[p.state][1]} />${customerOf(p.name) || '남음'}</span>`)}

@@ -53,6 +53,11 @@ function Reveal({ view, result, tabs }) {
   const [fresh, setFresh] = useState(null); // 방금 뒤집은 카드만 뒤집히는 모양을 보인다
   const rp = result.real_problem;
   const name = shortName(view.customer);
+  // 이번 주 화분에 든 새 의뢰면, 다 뒤집은 뒤 화분 결과를 보인다. 꽃·새싹은 서버의 주간 판정 그대로
+  const [week, setWeek] = useState(null);
+  useEffect(() => { if (!view.retry) api('GET', 'week').then(setWeek).catch(() => {}); }, []);
+  const pot = week && week.pots.find((p) => p.name === view.name && p.state !== 'empty');
+  const blooms = week ? week.pots.filter((p) => p.state === 'bloom').length : 0;
 
   function next() {
     const i = open() - 1;
@@ -66,6 +71,15 @@ function Reveal({ view, result, tabs }) {
     ${tabs}
     <div class="app-split">
       <div class="app-main">
+        ${done && pot && html`<${NotePaper} style="display: flex; gap: 12px; align-items: center;">
+          <img class="app-sprite" src=${`ds/sprites/pot-${pot.state}.svg`} alt="" width="44" height="44" />
+          <div>
+            <div class="title">${pot.state === 'bloom' ? '꽃이 피었어요' : '새싹이에요'}</div>
+            <div class="label app-muted">${pot.state === 'bloom'
+              ? `제약 ${total(result)} · 진짜 문제 ${rp.score} — 이번 주 화분에 꽃 한 송이가 늘었어요. (🌸 ${blooms} / 2)`
+              : `꽃은 숨은 제약 2점 이상, 진짜 문제 ○일 때 피어요. 이번엔 제약 ${total(result)} · 진짜 문제 ${rp.score}.`}</div>
+          </div>
+        </${NotePaper}>`}
         <div class="app-cards">
           ${cs.map((c, i) => i < opened
             ? html`<${SealCard} area=${c.area} score=${c.score} fact=${firstSentence(c.fact)} how=${'→ ' + c.short}
