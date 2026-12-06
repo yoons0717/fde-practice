@@ -138,7 +138,7 @@ export function GameWindow({ title, status, here, scene = true, bigTitle = false
   </nav>
   <div class="pv-window app-window">
     <div class="pv-window__bar">
-      <span class=${'app-bar-left' + (bigTitle ? ' app-bar-left--big' : '')}>${title}</span>
+      <span class=${'app-bar-left' + (bigTitle ? ' app-bar-left--big' : '')} title=${bigTitle ? title : undefined}>${title}</span>
       ${status && html`<span class="app-bar-right"><span class="app-chip">${status}</span></span>`}
     </div>
     <div class="pv-window__body">${children}</div>

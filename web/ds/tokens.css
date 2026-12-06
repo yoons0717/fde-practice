@@ -16,8 +16,8 @@
 }
 .display { font-family: var(--font-pixel); font-size: 33px; line-height: 40px; font-weight: 700; }
 .title { font-family: var(--font-pixel); font-size: 22px; line-height: 30px; font-weight: 700; }
-.label { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; font-weight: 400; }
-.body { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; font-weight: 400; }
+.label { font-family: var(--font-pixel); font-size: 13px; line-height: 18px; font-weight: 400; }
+.body { font-family: var(--font-pixel-body); font-size: 16px; line-height: 26px; font-weight: 400; }
 .caption { font-family: var(--font-pixel-small); font-size: 9px; line-height: 14px; font-weight: 400; }
 @font-face { font-family: "Galmuri11"; src: url("fonts/Galmuri11.woff2") format("woff2"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Galmuri11"; src: url("fonts/Galmuri11-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }

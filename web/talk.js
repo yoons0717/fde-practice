@@ -105,7 +105,7 @@ export function Talk({ view }) {
       <div class="label app-muted">인터뷰 중에는 다시 안 보여요. 지금 한 번 읽고 시작해요.</div>
     </${Dialog}>`}
     ${view.hyp_empty && html`<div class="app-hint">가설이 아직 비어 있어요. 그래도 시작할 수 있어요.</div>`}
-    <div class="app-split">
+    <div class="app-split app-talk">
       <div class="app-main">
         <${ChatList} lines=${shown} name=${name} waiting=${!!sending} head=${html`
           <img class="app-sprite" src="ds/sprites/cat-customer.svg" alt="" width="40" height="40" />
@@ -127,7 +127,7 @@ export function Talk({ view }) {
           <span role="tab" tabindex="0" aria-selected=${tab === 'hyp'} onClick=${() => setTab('hyp')}
             onKeyDown=${(e) => e.key === 'Enter' && setTab('hyp')} style="cursor: pointer;">내 가설</span>
         </div>
-        <div style="margin-top: -12px;">
+        <div class="app-talk__doc" style="margin-top: -12px;">
           ${tab === 'doc'
             ? html`<${NoteText} label="문제 정의서" value=${doc.text} onInput=${doc.change} />`
             : html`<${AutoText} label="내 가설 (읽기만)" value=${view.hypothesis} readOnly />`}

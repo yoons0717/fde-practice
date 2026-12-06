@@ -61,6 +61,8 @@ function Reveal({ view, result, tabs }) {
   const [sel, setSel] = useState(opened ? 0 : null);
   const [fresh, setFresh] = useState(null); // 방금 뒤집은 카드만 뒤집히는 모양을 보인다
   const rp = result.real_problem;
+  // 다 펼친 뒤엔 오른쪽 칸을 비워 두지 않는다: 고른 제약이 없으면 첫 제약 근거를 보인다
+  const shown = done && (sel === null || sel === cs.length) ? 0 : sel;
   const name = shortName(view.customer);
   // 이번 주 화분에 든 새 의뢰면, 다 뒤집은 뒤 화분 결과를 보인다. 꽃·새싹은 서버의 주간 판정 그대로
   const [week, setWeek] = useState(null);
@@ -86,32 +88,32 @@ function Reveal({ view, result, tabs }) {
         <div class="app-cards">
           ${cs.map((c, i) => i < opened
             ? html`<${SealCard} area=${c.area} score=${c.score} fact=${firstSentence(c.fact)} how=${'→ ' + c.short}
-                selected=${sel === i} fresh=${fresh === i} onClick=${() => setSel(i)} />`
+                selected=${shown === i} fresh=${fresh === i} onClick=${() => setSel(i)} />`
             : html`<${SealCard} back label=${`제약 ${i + 1}`} next=${i === opened} onClick=${next} />`)}
         </div>
         ${!done && html`<${SealCard} back label="진짜 문제" next=${opened === cs.length} onClick=${next} />`}
         ${done && html`<div class=${'pv-box' + (fresh === cs.length ? ' app-flip' : '')}>
-          <div class="app-actions" style="justify-content: space-between;">
-            <span><span class="pv-seal__area">진짜 문제</span> <b>${rp.fact}</b></span>
-            <${Stamp} value=${rp.score} />
+          <div class="pv-seal__head" style="align-items: flex-start;">
+            <span class="pv-seal__area">진짜 문제</span><${Stamp} value=${rp.score} />
           </div>
-          <div class="app-split" style="margin-top: 8px;">
+          <div style="margin-top: 6px;">${rp.fact}</div>
+          <div class="app-split app-split--even" style="margin-top: 12px;">
             <div class="app-main"><div class="label app-muted">내가 쓴 것</div>
               <div class="pv-line pv-line--turn" style="white-space: pre-wrap;">${rp.mine || '(문제 정의서의 진짜 문제 칸이 비어 있어요)'}</div></div>
             <div class="app-side"><div class="label app-muted">○가 되려면</div>
               <div class="pv-line pv-line--open">${rp.accept_o}</div></div>
           </div>
-          <div class="label app-muted" style="margin-top: 8px;">→ ${rp.short}</div>
-          ${rp.reason !== rp.short && html`<${MoreText} text=${rp.reason} />`}
+          <div style="margin-top: 12px;">→ ${rp.short}</div>
+          ${rp.reason !== rp.short && html`<div class="label app-muted" style="margin-top: 4px;"><${MoreText} text=${rp.reason} /></div>`}
         </div>`}
         ${done && result.twist && html`<${NotePaper}><b>이번 상황의 특징</b> · ${result.twist}</${NotePaper}>`}
       </div>
-      <div class=${'app-side' + (sel === null || sel === cs.length ? ' app-side--hint-first' : '')}>
-        ${sel === null || sel === cs.length
+      <div class=${'app-side' + (shown === null || shown === cs.length ? ' app-side--hint-first' : '')}>
+        ${shown === null || shown === cs.length
           ? html`<div class="pv-box label app-muted">${done
               ? '제약 쪽지를 누르면 여기에 근거와 드러난 순간이 나와요.'
               : '제약 쪽지를 눌러 한 장씩 펼쳐요. 제약 셋을 펼치면 마지막으로 진짜 문제가 열려요.'}</div>`
-          : html`<${CardDetail} c=${cs[sel]} i=${sel} transcript=${view.transcript} name=${name} />`}
+          : html`<${CardDetail} c=${cs[shown]} i=${shown} transcript=${view.transcript} name=${name} />`}
       </div>
     </div>
   </${GameWindow}>`;
@@ -122,7 +124,7 @@ function CardDetail({ c, i, transcript, name }) {
   const reply = at >= 0 ? transcript.slice(at + 1).find((l) => l.who === 'customer') : null;
   return html`<div class="pv-box">
     <div class="title">제약 ${i + 1} · ${c.area}</div>
-    <div class="app-actions" style="justify-content: flex-start;"><${Stamp} value=${c.score} /><span>${c.short}</span></div>
+    <div style="display: flex; gap: 8px; align-items: flex-start;"><${Stamp} value=${c.score} /><span style="min-width: 0;">${c.short}</span></div>
     <div style="margin-top: 6px;">${c.fact}</div>
     <div class="label" style="margin-top: 8px;"><b>드러나는 조건</b> · ${c.unlock}</div>
     <div class="label" style="margin-top: 8px;"><b>근거</b></div>

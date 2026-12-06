@@ -46,20 +46,20 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-chat__new { position: absolute; bottom: var(--space-3); left: 50%; transform: translateX(-50%); }
 
 /* 접는 보조 칸 */
-.app-fold > summary { cursor: pointer; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; color: var(--muted); }
+.app-fold > summary { cursor: pointer; font-family: var(--font-pixel); font-size: 13px; line-height: 18px; color: var(--muted); }
 .app-fold__body { max-height: min(60vh, 560px); overflow-y: auto; margin-top: var(--space-2); white-space: pre-wrap; }
 
 /* 더 보기: 처음엔 세 줄 */
 .app-more { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; white-space: pre-wrap; }
 .app-more--open { display: block; }
-.app-more-btn { font: inherit; font-family: var(--font-pixel); font-size: 11px; background: none; border: 0; padding: 0; color: var(--line); cursor: pointer; text-decoration: underline; }
+.app-more-btn { font: inherit; font-family: var(--font-pixel); font-size: 13px; background: none; border: 0; padding: 0; color: var(--line); cursor: pointer; text-decoration: underline; }
 
 .app-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
 @media (max-width: 720px) { .app-cards { grid-template-columns: minmax(0, 1fr); } }
 .app-card-btn { font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .app-toc { display: flex; flex-wrap: wrap; gap: var(--space-2); } /* 넘치면 줄을 바꾼다: 가로로 숨기면 있는 줄 모른다 */
 .app-toc button { white-space: nowrap; }
-.app-toc button { font: inherit; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; background: var(--bar); border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 4px var(--space-2); cursor: pointer; color: var(--ink); }
+.app-toc button { font: inherit; font-family: var(--font-pixel); font-size: 13px; line-height: 18px; background: var(--bar); border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 4px var(--space-2); cursor: pointer; color: var(--ink); }
 .app-sprite { image-rendering: pixelated; }
 
 /* 마을 지도: 창 폭에 맞춰 줄어든다. 구역 넷 = 주차 넷 */
@@ -74,7 +74,7 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-map__house:hover, .app-map__house--sel { border-color: var(--line); background: var(--card); }
 .app-map__house:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .app-map__flag { position: absolute; top: -20px; right: 2px; }
-.app-map__name { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; white-space: nowrap; background: var(--card); border-radius: var(--radius-pin); padding: 0 var(--space-1); }
+.app-map__name { font-family: var(--font-pixel); font-size: 13px; line-height: 18px; white-space: nowrap; background: var(--card); border-radius: var(--radius-pin); padding: 0 var(--space-1); }
 .app-map__cat { position: absolute; right: 8%; bottom: 10%; z-index: 1; }
 .app-map__tree { position: absolute; pointer-events: none; }
 
@@ -88,13 +88,13 @@ textarea.app-text:read-only { background: var(--ground); }
 
 /* 도감 */
 .app-dex { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-.app-dex__tile { width: 112px; height: 112px; box-sizing: border-box; padding: var(--space-2); display: flex; flex-direction: column;
+.app-dex__tile { width: 128px; min-height: 128px; box-sizing: border-box; padding: var(--space-2); display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 2px; text-align: center; }
 .app-dex__tile--empty { background: var(--ground); border-color: var(--bar); color: var(--muted); }
 .app-bars { display: grid; grid-template-columns: 88px minmax(0, 1fr) 40px; gap: var(--space-2); align-items: center; margin-top: var(--space-2); }
 .app-bar { height: 12px; background: var(--card); border: var(--border-thin) solid var(--line); border-radius: var(--radius-pin); overflow: hidden; }
 .app-bar > span { display: block; height: 100%; }
-.app-table { width: 100%; border-collapse: collapse; font-family: var(--font-pixel); font-size: 11px; line-height: 16px; }
+.app-table { width: 100%; border-collapse: collapse; font-family: var(--font-pixel); font-size: 13px; line-height: 18px; }
 .app-table th { text-align: left; }
 .app-table th, .app-table td { padding: var(--space-1); border-bottom: var(--border-thin) dotted var(--bar); white-space: nowrap; }
 
@@ -109,9 +109,9 @@ textarea.app-text:read-only { background: var(--ground); }
 @media (prefers-reduced-motion: reduce) { .app-flip { animation: none; } }
 
 /* 마을 카드: 상태 꼬리표(점수 도장과 구분), 요청 한 줄을 가장 눈에 띄게 */
-.app-chip { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; background: var(--bar); color: var(--ink);
+.app-chip { font-family: var(--font-pixel); font-size: 13px; line-height: 18px; background: var(--bar); color: var(--ink);
   border: var(--border-thin) solid var(--line); border-radius: var(--radius-tag); padding: 0 var(--space-2); white-space: nowrap; }
-.app-request { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; color: var(--ink); margin-top: var(--space-1); }
+.app-request { font-family: var(--font-pixel-body); font-size: 16px; line-height: 26px; color: var(--ink); margin-top: var(--space-1); }
 /* 주차 화분 칸: 제목·목표·화분 사이와 위아래에 숨 쉬는 틈 */
 .pv-paper:has(> .pv-pots) { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); padding-bottom: var(--space-3); }
 .pv-paper:has(> .pv-pots) > .pv-pots { margin-top: var(--space-1); }
@@ -120,15 +120,15 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-dialog { padding: 0; width: min(420px, calc(100vw - 32px)); color: var(--ink); }
 .app-dialog::backdrop { background: rgb(61 85 102 / .45); } /* --ink. ::backdrop은 변수를 못 받는 브라우저가 있어 값으로 */
 
-/* 9px 글씨(집 이름, 화분, 카드 짧은 이유)는 읽기 힘들어 11px로. 도트 글꼴은 정해진 크기만 쓴다(설계 문서 디자인 기준) */
-.pv .caption, .pv-pot, .pv-seal__how { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; }
+/* 9px 글씨(집 이름, 화분, 카드 짧은 이유)는 읽기 힘들어 13px로 (설계 문서 디자인 기준) */
+.pv .caption, .pv-pot, .pv-seal__how { font-family: var(--font-pixel); font-size: 13px; line-height: 18px; }
 
 /* 결과 탭: 좁은 화면에서도 한 줄 */
 @media (max-width: 720px) { .app-tabs { flex-wrap: nowrap; } .app-tabs .pv-btn { padding: 4px 8px; white-space: nowrap; } }
 
 /* 봉인 카드 뒷면: 차례인 카드만 강조, 나머지는 흐리게 */
 .app-back { flex-direction: column; gap: var(--space-1); }
-.app-back__hint { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; font-weight: 400; }
+.app-back__hint { font-family: var(--font-pixel); font-size: 13px; line-height: 18px; font-weight: 400; }
 .app-back:disabled { opacity: .5; cursor: default; }
 .app-back--next { outline: 4px solid var(--tag); }
 
@@ -137,17 +137,17 @@ textarea.app-text:read-only { background: var(--ground); }
 
 /* 제출 칸: 문서 옆 아래, 점선 아래에 한 묶음. 버튼은 제출 하나만, 나머지는 글로 */
 .app-submit { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-3); border-top: var(--border-thin) dotted var(--line); }
-.app-submit__warn { font-family: var(--font-pixel); font-size: 11px; line-height: 16px; color: var(--partial); }
+.app-submit__warn { font-family: var(--font-pixel); font-size: 13px; line-height: 18px; color: var(--partial); }
 .app-back-link { align-self: flex-start; }
 
 /* 화면 안 안내 한 줄(오류가 아닌 것) */
 .app-hint { background: var(--partial-bg); color: var(--partial); border: var(--border-thin) solid var(--partial);
-  border-radius: var(--radius-tag); padding: var(--space-1) var(--space-2); font-family: var(--font-pixel-body); font-size: 14px; line-height: 20px; }
+  border-radius: var(--radius-tag); padding: var(--space-1) var(--space-2); font-family: var(--font-pixel-body); font-size: 16px; line-height: 22px; }
 
 /* 대화 기록 넣기: 올리면 "넣기" 표시 */
 .app-quote .pv-line { position: relative; background: none; } /* 단추 기본 회색 빼기 */
 .app-quote .pv-line:hover, .app-quote .pv-line:focus-visible { background: var(--pass-bg); }
-.app-quote .pv-line:hover::after { content: "＋ 넣기"; position: absolute; right: 6px; top: 4px; font-family: var(--font-pixel); font-size: 11px; color: var(--pass); }
+.app-quote .pv-line:hover::after { content: "＋ 넣기"; position: absolute; right: 6px; top: 4px; font-family: var(--font-pixel); font-size: 13px; color: var(--pass); }
 
 /* 편지 */
 .app-letter { max-width: 640px; width: 100%; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-3); }
@@ -155,7 +155,7 @@ textarea.app-text:read-only { background: var(--ground); }
 .app-letter__stamp { margin-left: auto; width: 56px; height: 64px; flex: 0 0 auto; display: grid; place-items: center; background: var(--card);
   border: var(--border-thin) dashed var(--fail); border-radius: var(--radius-pin); transform: rotate(4deg); }
 .app-letter__request { font-family: var(--font-pixel); font-size: 22px; line-height: 30px; margin: var(--space-3) 0; white-space: pre-wrap; }
-.app-letter__seal { font-family: var(--font-pixel-body); font-size: 14px; line-height: 24px; }
+.app-letter__seal { font-family: var(--font-pixel-body); font-size: 16px; line-height: 26px; }
 
 /* 좁은 화면 마을: 땅을 정사각형으로, 집(10×7 칸)은 ×4, 고양이(12×12 칸)는 ×3 */
 @media (max-width: 720px) {
@@ -186,15 +186,16 @@ textarea.app-text:read-only { background: var(--ground); }
 }
 
 /* 쪽지 팝업 레이블: 본문 크기 꼬리표로, 내용과 구분 */
-.app-label-tag { font-family: var(--font-pixel-body); font-size: 14px; line-height: 22px; padding: 0 8px; }
+.app-label-tag { font-family: var(--font-pixel-body); font-size: 16px; line-height: 24px; padding: 0 8px; }
 
 /* 제목 띠 글씨를 본문 크기(14px)로: 인터뷰 화면처럼 제목이 곧 고객·요청인 곳 */
-.app-bar-left--big { font-family: var(--font-pixel-body); font-size: 14px; line-height: 20px; }
+.app-bar-left--big { font-family: var(--font-pixel-body); font-size: 16px; line-height: 22px;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; } /* 고객·요청이 길어도 두 줄까지. 다 보려면 마우스를 올린다 */
 
 /* 메뉴(시안 B): 창 오른쪽 위에 붙은 폴더 탭. 지금 있는 곳은 민트색 */
 .app-menu { display: flex; justify-content: flex-end; gap: 6px; width: 100%; max-width: 1100px; margin: 0 auto calc(-1 * var(--border-window));
   padding-right: var(--space-5); box-sizing: border-box; position: relative; z-index: 2; }
-.app-menu a { font-family: var(--font-pixel-body); font-size: 14px; line-height: 20px; background: var(--tag); color: var(--ink); text-decoration: none;
+.app-menu a { font-family: var(--font-pixel-body); font-size: 16px; line-height: 22px; background: var(--tag); color: var(--ink); text-decoration: none;
   border: var(--border-window) solid var(--line); border-bottom: 0; border-radius: var(--radius-button) var(--radius-button) 0 0; padding: 6px 16px; }
 .app-menu a:hover { text-decoration: underline; }
 .app-menu a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -209,3 +210,20 @@ textarea.app-text:read-only { background: var(--ground); }
 
 /* 마을 지도: 넓은 화면에서는 창 높이에 맞춰 늘려, 지도 아래 빈 띠가 남지 않게 */
 @media (min-width: 721px) { .app-map { aspect-ratio: auto; height: clamp(360px, calc(100vh - 260px), 640px); } }
+
+/* 나란히 놓은 두 상자(내가 쓴 것 · ○가 되려면)는 높이를 맞춘다 */
+.app-split--even { align-items: stretch; }
+.app-split--even .pv-line { flex: 1; }
+.app-split--even > .app-main, .app-split--even > .app-side { flex: 1 1 0; }
+
+/* 인터뷰 화면(넓은 창): 제목 띠·안내 줄을 뺀 남은 높이를 대화 칸과 문제 정의서가 나눠 쓴다.
+   높이를 "화면 높이 - 고정값"으로 잡으면 제목이 두 줄이거나 안내 줄이 생길 때 입력칸·마치기 단추가 창 밖으로 밀린다 */
+@media (min-width: 721px) {
+  .app-talk { flex: 1 1 0; min-height: 0; align-items: stretch; }
+  .app-talk > .app-main, .app-talk > .app-side { min-height: 0; }
+  .app-talk .app-chat { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .app-talk .app-chat__list { flex: 1 1 0; height: auto; min-height: 0; }
+  .app-talk__doc { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  .app-talk__doc > * { flex: 1 1 0; min-height: 0; }
+  .app-talk__doc .app-text { height: 100% !important; min-height: 0; max-height: none; } /* 글 길이로 높이를 재는 AutoText 대신 칸 높이에 맞춘다 */
+}
