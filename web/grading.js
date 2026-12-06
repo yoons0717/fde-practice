@@ -146,6 +146,8 @@ export function Grading({ view }) {
   const score = { ...g.decided, ...picks };
   const total = ['c0', 'c1', 'c2'].reduce((n, k) => n + Number(score[k] || 0), 0);
   const count = (o) => Object.values(o).filter(Boolean).length;
+  // 제약 카드의 근거 번호 옆에 그 질문을 붙인다(채점 화면엔 대화 기록이 없어서 번호만으로는 못 찾는다)
+  const asked = (turn) => (view.transcript.find((l) => l.who === 'me' && l.turn == turn) || {}).text || '';
   const later = html`<span class="label app-muted">고르면 나와요</span>`; // 갈린 항목은 고르기 전엔 점수를 비워 둔다
 
   return html`<${GameWindow} title=${title} status=${left ? `고를 항목 ${left}개` : '마지막: 고칠 것 적기'}>
@@ -164,7 +166,7 @@ export function Grading({ view }) {
               <span class="pv-seal__area">채점관 ${i + 1}</span><${Stamp} value=${r.score} />
             </div>
             <${MoreText} text=${r.reason} />
-            ${r.turn && html`<div class="label app-muted">근거: 나[${r.turn}]</div>`}
+            ${r.turn && html`<div class="label app-muted">근거: 나 ${r.turn}${asked(r.turn) && ` · "${asked(r.turn)}"`}</div>`}
           </div>`)}
         </div>
         <div class="app-actions" style="justify-content: flex-start; margin-top: 6px;">
