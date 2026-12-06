@@ -311,15 +311,19 @@ function noteLine(l) {
 }
 
 /** 공책 글상자: 파일 내용 그대로 고치되, '>' 안내 줄은 흐린 연필 글씨로 보인다.
- *  글상자 글자는 투명하게 두고, 같은 글을 뒤에 색을 입혀 겹쳐 그린다. */
+ *  글상자 글자는 투명하게 두고, 같은 글을 뒤에 색을 입혀 겹쳐 그린다.
+ *  뒤 글은 스크롤하지 않고 글상자 scrollTop만큼 옮겨 그린다(scrollTop을 따라 하면 끝에서 멈춰 어긋날 수 있다). */
 export function NoteText({ id, value, onInput, label, textRef }) {
   const back = useRef();
+  const own = useRef();
+  const box = textRef || own;
+  const sync = () => { if (box.current) back.current.style.transform = `translateY(${-box.current.scrollTop}px)`; };
+  useLayoutEffect(sync, [value]); // 글이 바뀌어 높이·스크롤이 달라진 뒤
   const lines = value.split('\n');
   return html`<div class="app-note">
-    <div class="app-text app-text--paper app-note__back" ref=${back} aria-hidden="true">
-      ${lines.map((l) => html`<div class=${noteLine(l)}>${l || '\u00a0'}</div>`)}
+    <div class="app-text app-text--paper app-note__back" aria-hidden="true">
+      <div ref=${back}>${lines.map((l) => html`<div class=${noteLine(l)}>${l || '\u00a0'}</div>`)}</div>
     </div>
-    <${AutoText} id=${id} label=${label} value=${value} onInput=${onInput} textRef=${textRef}
-      onScroll=${(e) => { back.current.scrollTop = e.target.scrollTop; }} />
+    <${AutoText} id=${id} label=${label} value=${value} onInput=${onInput} textRef=${box} onScroll=${sync} />
   </div>`;
 }
